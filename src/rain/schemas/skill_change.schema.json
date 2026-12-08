@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rain.ledger/1/skill_change",
+  "title": "Body of a 'skill_change' entry (ADR 0002, section 4)",
+  "type": "object",
+  "required": [
+    "skill",
+    "action",
+    "kind"
+  ],
+  "properties": {
+    "skill": {
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "proposed",
+        "approved",
+        "rejected"
+      ]
+    },
+    "kind": {
+      "enum": [
+        "procedural",
+        "inferential"
+      ]
+    },
+    "before_sha256": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "after_sha256": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+      }
+    },
+    "golden_test": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

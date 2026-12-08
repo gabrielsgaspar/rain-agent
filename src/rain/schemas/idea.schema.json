@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rain.ledger/1/idea",
+  "title": "Body of a 'idea' entry (ADR 0002, section 4)",
+  "type": "object",
+  "required": [
+    "question"
+  ],
+  "properties": {
+    "question": {
+      "type": "string"
+    },
+    "claim": {
+      "type": "string"
+    },
+    "prediction": {
+      "type": "string"
+    },
+    "design_family": {
+      "type": "string"
+    },
+    "credibility_mode": {
+      "enum": [
+        "split",
+        "register_first",
+        "look_logging"
+      ]
+    },
+    "sesoi": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    },
+    "kill_rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "field",
+          "op",
+          "value",
+          "says"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "<",
+              "<=",
+              ">",
+              ">=",
+              "==",
+              "!="
+            ]
+          },
+          "value": {},
+          "says": {
+            "type": "string"
+          },
+          "set_at": {
+            "type": "string"
+          },
+          "set_by": {
+            "type": "object"
+          },
+          "reads_outcome": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "datasets": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

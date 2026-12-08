@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rain.ledger/1/literature_check",
+  "title": "Body of a 'literature_check' entry (ADR 0002, section 4)",
+  "type": "object",
+  "required": [
+    "queries",
+    "works"
+  ],
+  "properties": {
+    "queries": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "works": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "identifier",
+          "retrieved_at"
+        ],
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "pattern": "^(doi:10\\.|openalex:W|s2:)"
+          },
+          "title": {
+            "type": "string"
+          },
+          "retrieved_at": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "verdicts": {
+      "type": "array"
+    },
+    "rivals": {
+      "type": "array"
+    }
+  }
+}

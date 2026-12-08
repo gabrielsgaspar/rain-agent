@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rain.ledger/1/status_change",
+  "title": "Body of a 'status_change' entry (ADR 0002, section 4)",
+  "type": "object",
+  "required": [
+    "target",
+    "to",
+    "reason"
+  ],
+  "properties": {
+    "target": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "from": {
+      "type": "string"
+    },
+    "to": {
+      "enum": [
+        "proposed",
+        "exploring",
+        "promising",
+        "parked",
+        "dead",
+        "registered",
+        "confirmed",
+        "rejected"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "triggered_by": {
+      "type": "string"
+    }
+  }
+}

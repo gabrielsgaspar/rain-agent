@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rain.ledger/1/read",
+  "title": "Body of a 'read' entry (ADR 0002, section 4)",
+  "type": "object",
+  "required": [
+    "dataset",
+    "columns",
+    "row_scope",
+    "purpose",
+    "kernel_mediated"
+  ],
+  "properties": {
+    "dataset": {
+      "type": "string"
+    },
+    "dataset_sha256": {
+      "type": "string"
+    },
+    "columns": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "treatment": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "covariate": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "other": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "row_scope": {
+      "enum": [
+        "exploration",
+        "confirmation",
+        "all",
+        "registered"
+      ]
+    },
+    "row_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "purpose": {
+      "enum": [
+        "count",
+        "power",
+        "balance",
+        "estimate",
+        "export"
+      ]
+    },
+    "kernel_mediated": {
+      "type": "boolean"
+    }
+  }
+}

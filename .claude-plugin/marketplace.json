@@ -1,0 +1,13 @@
+{
+  "name": "rain",
+  "owner": { "name": "Gabriel Gaspar" },
+  "description": "Rain: a research agent for empirical social science, as a Claude Code plugin.",
+  "plugins": [
+    {
+      "name": "rain",
+      "source": "./plugin",
+      "description": "Setup interview, ledger and estimator skills for Rain. Needs the rain-agent Python package.",
+      "category": "research"
+    }
+  ]
+}

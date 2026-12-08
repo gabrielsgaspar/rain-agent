@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rain.ledger/1/data_source",
+  "title": "Body of a 'data_source' entry (ADR 0002, section 4)",
+  "type": "object",
+  "required": [
+    "dataset",
+    "use_restriction"
+  ],
+  "properties": {
+    "dataset": {
+      "type": "string"
+    },
+    "origin": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "sha256": {
+      "type": "string"
+    },
+    "licence": {
+      "type": "string"
+    },
+    "use_restriction": {
+      "enum": [
+        "public",
+        "licensed",
+        "restricted",
+        "unclassified"
+      ]
+    },
+    "allowed_model_destinations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "column_roles": {
+      "type": "object"
+    },
+    "known_problems": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
