@@ -64,3 +64,15 @@ Follows ADR 0001 (a Python kernel that owns the loop and data access; R estimato
 - **No `bin/` in the plugin.** The CLI comes from the Python package. claude.ai and Cowork refuse plugins with a top-level `bin/` (plugin docs).
 - **`r/` is a real R package**, so its functions can have `testthat` tests and an `renv` lock. It is installed by `rain doctor --install-r`, not from CRAN, in v0.
 - **No `legacy/`, no domain packs in v0.** Brazil-specific contracts and RD validity checklists come later, as packs.
+
+## Changes made while building the alpha (2026-12-08)
+
+- **The project template moved into the package** (`src/rain/project/template/`), so
+  `uv tool install` ships it. There is no top-level `template/` folder.
+- **The R estimator code ships inside the package** (`src/rain/backends/r/`), so one install
+  gives everything. `r/` holds only a README until there is more than one estimator.
+- **`src/rain/synthetic.py`** holds the seeded data generators, so the golden tests and the
+  quickstart (`rain example`) use the same code. `tests/synthetic/` was dropped.
+- **Hooks fail open in the alpha.** ADR 0001 asks for `"onFailure": "block"`; it is not set
+  yet, because I have not verified where Claude Code expects that field. `rain verify`
+  remains the check that matters.
