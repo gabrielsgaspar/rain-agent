@@ -64,14 +64,15 @@ def rd_sample(
     ``bunching``: the share of units just below the cutoff (r in [-0.1, 0)) that move to the
     mirror point just above it, as when people sort to get treated. The density test should
     reject. ``covariate_jump``: how much the covariate w jumps at the cutoff (0 = smooth).
-    z is a smooth covariate that never jumps. Columns: unit, x, y, z, w.
+    z is a smooth covariate that never jumps; g is a cluster of 25 units. Columns: unit, g, x,
+    y, z, w.
     """
     rng = random.Random(seed)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["unit", "x", "y", "z", "w"])
+        writer.writerow(["unit", "g", "x", "y", "z", "w"])
         for i in range(n):
             r = rng.uniform(-1, 1)
             if -0.1 <= r < 0 and rng.random() < bunching:
@@ -84,7 +85,14 @@ def rd_sample(
             y += rng.gauss(0, noise)
             z = 1 + 0.5 * r + 0.2 * r**2 + rng.gauss(0, noise)
             w = 2 - 0.3 * r + covariate_jump * above + rng.gauss(0, noise)
-            row = [f"i{i:05d}", f"{cutoff + r:.6f}", f"{y:.6f}", f"{z:.6f}", f"{w:.6f}"]
+            row = [
+                f"i{i:05d}",
+                f"g{i // 25:04d}",
+                f"{cutoff + r:.6f}",
+                f"{y:.6f}",
+                f"{z:.6f}",
+                f"{w:.6f}",
+            ]
             writer.writerow(row)
     return path
 
@@ -94,7 +102,7 @@ def rd_sample(
 RD_DATASET = {
     "id": "synthetic_rd",
     "path": "data/raw/rd.csv",
-    "roles": {"outcome": ["y"], "treatment": ["x"], "covariate": ["z", "w"], "id": ["unit"]},
+    "roles": {"outcome": ["y"], "treatment": ["x"], "covariate": ["z", "w"], "id": ["unit", "g"]},
     "predetermined": ["z", "w"],
 }
 

@@ -248,9 +248,21 @@ def cmd_estimate(args: argparse.Namespace) -> int:
         print(f"error: {result.error}")
     if result.results:
         print(f"{'term':24} {'estimate':>12} {'se':>10} {'95% CI':>25}")
-        for term, est in result.results["estimates"].items():
+        estimates = dict(result.results["estimates"])
+        checks = estimates.pop("robustness", {})  # rd: other bandwidths and placebo cutoffs
+        for term, est in [*estimates.items(), *((f"  {k}", v) for k, v in checks.items())]:
             ci = f"[{est.get('ci_low'):.4g}, {est.get('ci_high'):.4g}]"
             print(f"{term:24} {est['estimate']:>12.4g} {est['se']:>10.4g} {ci:>25}")
+        diagnostics = result.results.get("diagnostics", {})
+        if "density" in diagnostics:
+            near = diagnostics["near_cutoff"]
+            flagged = ", ".join(diagnostics["balance_flagged"]) or "none"
+            print(
+                f"density test p = {diagnostics['density']['p_value']:.3g}; balance flagged: "
+                f"{flagged}; near the cutoff ({near['source']} bandwidth): "
+                f"{near['n_left']} left, {near['n_right']} right; "
+                f"donut dropped {diagnostics['donut']['dropped']}"
+            )
         rows = result.results["rows"]
         print(f"rows in {rows['in']}, used {rows['out']}")
     for rule in result.kill_rules:

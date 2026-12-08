@@ -120,6 +120,24 @@ def test_diagnostics_are_process_and_robustness_is_outcome(project):
     assert spec["predetermined"] == ["z"] and spec["placebo_cutoffs"] == [0.5]
 
 
+def test_covariates_and_cluster_are_used(project):
+    results = _rd(project, 'covariates = ["z"]\ncluster = "g"', seed=2)
+    rd = results["estimates"]["rd"]
+    assert abs(rd["estimate"] - JUMP) < 0.1 and abs(rd["estimate"] - JUMP) < 4 * rd["se"]
+    assert results["vcov"] == "cluster: g" and "covs = z" in results["formula"]
+
+
+def test_rain_estimate_prints_an_rd_run(project, monkeypatch, capsys):
+    from rain.cli.main import main
+
+    _rd(project, 'predetermined = ["z"]\nplacebo_cutoffs = [0.5]')  # registers and writes spec
+    monkeypatch.chdir(project)
+    assert main(["estimate", "spec.toml"]) == 0
+    out = capsys.readouterr().out
+    assert "rd " in out and "  bandwidth_half" in out and "  placebo_1" in out
+    assert "density test p = " in out and "balance flagged: none" in out
+
+
 def test_a_fixed_bandwidth_is_used_and_counted(project):
     results = _rd(project, "bandwidth = 0.3")
     rd = results["estimates"]["rd"]

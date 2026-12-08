@@ -82,6 +82,8 @@ These use the outcome (they are results, hidden from the learner):
 
 ## What to report
 
+`rain estimate` prints the main lines; every number is in `rain show <run id>`.
+
 The estimate with its robust interval and p-value, the bandwidth and units on each side,
 the density test, every balance check, both other bandwidths, every placebo, rows used and
 dropped (missing values, donut), each kill rule's verdict, the run id, the "specification N
