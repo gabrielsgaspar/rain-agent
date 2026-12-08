@@ -17,8 +17,12 @@ Only the `rain` command and the `rain` Python API write it.
   use. Dead ends are results.
 - Prefer `rain estimate spec.toml` for estimates: the kernel then records the spec, the
   read and the run itself.
-- For analysis code that runs outside `rain estimate`, call the Python API inside the
-  script, not afterwards from memory:
+- **Get data through a view**, never by opening the file: `rain.view("<dataset>",
+  columns=[...], purpose="estimate")` in Python, or `rain view <dataset> --columns ...
+  --purpose estimate` from R or a shell. The view records the read and holds only the
+  rows the credibility mode allows. A refusal is the mode working: report it.
+- If a script must read data some other way, call the Python API inside the script, not
+  afterwards from memory:
 
 ```python
 import rain
@@ -55,5 +59,6 @@ Before proposing a new specification or idea, run `rain list --type spec` and
 
 ## When reporting results
 
-Say how many specifications were run on the same outcome and rows (`rain list --type spec`),
-and whether each run was `kernel_mediated` or self-reported.
+Say how many specifications were run on the same outcome and rows
+(`rain count --dataset <id> --outcome <column>`), whether the kernel labelled the spec
+post hoc, and whether each run was `kernel_mediated` or self-reported.

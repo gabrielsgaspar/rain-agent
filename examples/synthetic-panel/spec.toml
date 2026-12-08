@@ -11,8 +11,7 @@ cluster = "unit"
 label = "exploratory"                 # exploratory | main | confirmatory
 
 [data]
-dataset = "synthetic_panel"
-path = "data/raw/panel.csv"
+dataset = "synthetic_panel"           # a registered dataset (rain data list); data arrive as a view
 
 [[kill_rules]]
 id = "k1"

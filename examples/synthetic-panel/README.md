@@ -7,7 +7,7 @@ a fixed-effects regression is not.
 ```bash
 mkdir demo && cd demo && git init
 rain init --mode look_logging --name demo
-rain example            # the same data and spec as this folder
+rain example            # the same data and spec as this folder; registers the panel
 rain estimate spec.toml
 rain list
 ```

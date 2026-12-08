@@ -45,6 +45,17 @@
       "items": {
         "type": "string"
       }
+    },
+    "path": {
+      "type": "string",
+      "description": "The file, relative to the project root."
+    },
+    "predetermined": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Columns fixed before treatment: the only ones a split may stratify on."
     }
   }
 }

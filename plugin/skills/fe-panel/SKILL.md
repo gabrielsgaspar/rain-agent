@@ -10,8 +10,10 @@ Evidence status: golden test passes (synthetic panel, true effect 2.0, 5 seeds;
 
 ## Steps
 
-1. **Check what was tried.** `rain list --type spec` and `rain list --type run`. Tell the
-   researcher how many specifications already used the same outcome.
+1. **Check what was tried.** `rain count --dataset <id> --outcome <column>`. Tell the
+   researcher how many specifications already used the same outcome on the same rows.
+   The dataset must be registered (`rain data list`); if it is not, ask the researcher
+   for the column roles and run `rain data add`. Never guess an outcome's role.
 2. **Write a spec file** (TOML), for example `specs/<short-name>.toml`:
 
 ```toml
@@ -25,8 +27,7 @@ cluster = "unit"
 label = "exploratory"          # main and confirmatory are set by a human
 
 [data]
-dataset = "<name in the data registry>"
-path = "data/derived/panel.csv"   # CSV, relative to the project root
+dataset = "<id in the data registry>"   # rain data list; the backend gets a view, never the file
 
 [[kill_rules]]
 id = "k1"
@@ -42,7 +43,8 @@ reads_outcome = true
 4. **Run it:** `rain estimate specs/<short-name>.toml`. Exit code 0 means ok, 2 means
    killed, stopped (a rule could not be read) or failed.
 5. **Report** the estimate, its standard error and interval, rows used and dropped, each
-   kill rule's verdict, and the run id. Report a failed or killed run as plainly as a good
+   kill rule's verdict, the run id, the "specification N of M" line, and whether the
+   kernel labelled the spec post hoc. Report a failed or killed run as plainly as a good
    one.
 
 ## Do not
@@ -52,3 +54,5 @@ reads_outcome = true
 - Do not use two-way fixed effects for a staggered treatment with effects that may vary by
   cohort: that design needs a DiD estimator (not in this alpha). Say so.
 - Do not edit the R script or the results file.
+- Do not read the data file directly. If `rain estimate` refuses (split not drawn,
+  idea not registered), report the refusal as it is; do not work around it.

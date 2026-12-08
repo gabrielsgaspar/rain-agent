@@ -108,6 +108,7 @@ def make_entry(
     parent_id: str | None = None,
     supersedes: list[str] | None = None,
     origin: dict[str, str] | None = None,
+    created_at: str | None = None,
 ) -> dict[str, Any]:
     """Return a complete entry, ready for :meth:`rain.ledger.store.Ledger.write`.
 
@@ -126,7 +127,7 @@ def make_entry(
         "schema": SCHEMA_ID,
         "id": new_id(),
         "type": entry_type,
-        "created_at": now_utc(),
+        "created_at": created_at or now_utc(),
         "actor": actor or detect_actor(),
         "project_commit": commit,
         "project_dirty": dirty,

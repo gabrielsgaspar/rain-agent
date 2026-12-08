@@ -139,12 +139,111 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parse_roles(pairs: list[str]) -> dict[str, list[str]]:
+    roles: dict[str, list[str]] = {}
+    for pair in pairs:
+        role, _, columns = pair.partition("=")
+        if not role or not columns:
+            raise SystemExit(f"--roles takes role=col1,col2, not {pair!r}")
+        roles.setdefault(role, []).extend(c for c in columns.split(",") if c)
+    return roles
+
+
+def cmd_data_add(args: argparse.Namespace) -> int:
+    from rain.data import add_dataset
+
+    entry = add_dataset(
+        args.id,
+        args.path,
+        use_restriction=args.use_restriction,
+        roles=_parse_roles(args.roles),
+        predetermined=[c for c in (args.predetermined or "").split(",") if c],
+        root=args.root,
+    )
+    note = f" (supersedes {entry['supersedes'][0]})" if entry["supersedes"] else ""
+    print(f"Registered {args.id}: entry {entry['id']}{note}")
+    return 0
+
+
+def cmd_data_list(args: argparse.Namespace) -> int:
+    from rain.data import effective_restriction, registry
+
+    entries = list(_ledger(args).entries("data_source"))
+    current = {e["id"] for e in registry(entries).values()}
+    if not entries:
+        print("No datasets registered. Add one: rain data add <id> --path <csv> ...")
+        return 0
+    for e in reversed(entries):
+        b = e["body"]
+        if e["id"] not in current:
+            print(f"  superseded  {b['dataset']}  entry {e['id']}  sha256 {b.get('sha256', '?')}")
+            continue
+        restriction = effective_restriction(e)
+        if restriction != b["use_restriction"]:
+            restriction += f" ({b['use_restriction']}: counts as restricted)"
+        print(f"{b['dataset']}  {b.get('path', '(no path)')}  {restriction}  entry {e['id']}")
+        print(f"  sha256 {b.get('sha256', '?')}")
+        for role, cols in b.get("column_roles", {}).items():
+            print(f"  {role:10} {', '.join(cols)}")
+        if b.get("predetermined"):
+            print(f"  predetermined: {', '.join(b['predetermined'])}")
+    return 0
+
+
+def cmd_split(args: argparse.Namespace) -> int:
+    from rain.data import draw_split
+
+    share = args.share if args.share == "auto" else float(args.share)
+    entry = draw_split(
+        args.dataset,
+        unit=args.unit,
+        strata=args.strata,
+        share=share,
+        seed=args.seed,
+        root=args.root,
+    )
+    units = entry["body"]["details"]["units"]
+    print(
+        f"Split {args.dataset}: {units['exploration']} units to exploration, "
+        f"{units['confirmation']} sealed for confirmation. Decision {entry['id']}."
+    )
+    return 0
+
+
+def cmd_view(args: argparse.Namespace) -> int:
+    from rain.data import view
+
+    print(
+        view(
+            args.dataset, args.columns, args.purpose, links=_parse_links(args.link), root=args.root
+        )
+    )
+    return 0
+
+
+def cmd_count(args: argparse.Namespace) -> int:
+    from rain.credibility import count
+
+    found = count(list(_ledger(args).entries()), args.dataset, args.outcome)
+    print(f"Dataset {args.dataset}, outcome {args.outcome}:")
+    if not found["table"]:
+        print("  no specifications yet")
+    else:
+        print(f"  {'row scope':12}  {'label':12}  {'specs':>5}  {'runs':>5}")
+        for (scope, label), (specs, runs) in sorted(found["table"].items()):
+            print(f"  {scope:12}  {label:12}  {specs:>5}  {runs:>5}")
+    looks = ", ".join(f"{k} {v}" for k, v in sorted(found["looks"].items())) or "none"
+    print(f"Looks at {args.outcome} (reads that served it), by row scope: {looks}")
+    return 0
+
+
 def cmd_estimate(args: argparse.Namespace) -> int:
     from rain.estimate import run_spec
 
     result = run_spec(Path(args.spec), Path(args.root) if args.root else None)
     print(f"spec {result.spec_id}  read {result.read_id}  run {result.run_id}")
     print(f"status: {result.status}")
+    print(f"This is specification {result.number[0]} of {result.number[1]} run on these rows.")
     if result.error:
         print(f"error: {result.error}")
     if result.results:
@@ -164,13 +263,24 @@ def cmd_estimate(args: argparse.Namespace) -> int:
 
 
 def cmd_example(args: argparse.Namespace) -> int:
-    from rain.synthetic import write_example
+    from rain.data import add_dataset, registry
+    from rain.synthetic import EXAMPLE_DATASET, write_example
 
     written = write_example(Path(args.path), seed=args.seed)
     for path in written:
         print(f"  wrote {path}")
     if not written:
         print("Nothing written: data/raw/panel.csv and spec.toml already exist.")
+    ledger = Ledger.find(Path(args.path))
+    if EXAMPLE_DATASET["id"] not in registry(list(ledger.entries("data_source"))):
+        entry = add_dataset(
+            EXAMPLE_DATASET["id"],
+            Path(args.path).resolve() / EXAMPLE_DATASET["path"],
+            use_restriction="public",
+            roles=EXAMPLE_DATASET["roles"],
+            root=ledger.root,
+        )
+        print(f"  registered dataset {EXAMPLE_DATASET['id']} (entry {entry['id']})")
     print("True effect of d on y: 2.0. Next: rain estimate spec.toml")
     return 0
 
@@ -244,6 +354,50 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("estimate", help="run one specification file and record it")
     p.add_argument("spec", help="specification file (TOML)")
     p.set_defaults(func=cmd_estimate)
+    p = sub.add_parser("data", help="the dataset registry")
+    data_sub = p.add_subparsers(dest="data_command", required=True)
+    q = data_sub.add_parser("add", help="register a CSV with its hash and column roles")
+    q.add_argument("id")
+    q.add_argument("--path", required=True)
+    q.add_argument(
+        "--use-restriction",
+        required=True,
+        choices=["public", "licensed", "restricted", "unclassified"],
+        help="unclassified counts as restricted (floor rule 6)",
+    )
+    q.add_argument(
+        "--roles",
+        nargs="+",
+        required=True,
+        help="role=col1,col2 ... (outcome, treatment, covariate, id, other)",
+    )
+    q.add_argument("--predetermined", help="col1,col2: columns fixed before treatment")
+    q.set_defaults(func=cmd_data_add)
+    q = data_sub.add_parser("list", help="the current registry, newest first")
+    q.set_defaults(func=cmd_data_list)
+
+    p = sub.add_parser("split", help="split a dataset's units once (split mode)")
+    p.add_argument("--dataset", required=True)
+    p.add_argument("--unit", required=True)
+    p.add_argument("--strata", nargs="*", default=[])
+    p.add_argument("--share", required=True, help="exploration share, between 0 and 1")
+    p.add_argument("--seed", type=int, required=True)
+    p.set_defaults(func=cmd_split)
+
+    p = sub.add_parser("view", help="write a data view and print its path (records the read)")
+    p.add_argument("dataset")
+    p.add_argument("--columns", nargs="+", required=True)
+    p.add_argument(
+        "--purpose", required=True, choices=["estimate", "count", "power", "balance", "export"]
+    )
+    p.add_argument("--link", action="append", default=[], help="name=ID, e.g. idea=<id>")
+    p.set_defaults(func=cmd_view)
+
+    p = sub.add_parser("count", help="specifications and looks on one outcome")
+    p.add_argument("--dataset", required=True)
+    p.add_argument("--outcome", required=True)
+    p.set_defaults(func=cmd_count)
+
     p = sub.add_parser("hook", help="commands that Claude Code hooks call (plugin/hooks)")
     p.add_argument("hook", choices=["protect-ledger", "session-start"])
     p.set_defaults(func=cmd_hook)

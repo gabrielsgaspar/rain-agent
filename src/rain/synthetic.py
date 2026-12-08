@@ -44,6 +44,13 @@ def fe_panel(
     return path
 
 
+# How `rain example` registers the quickstart panel (rain data add).
+EXAMPLE_DATASET = {
+    "id": "synthetic_panel",
+    "path": "data/raw/panel.csv",
+    "roles": {"outcome": ["y"], "treatment": ["d"], "covariate": ["x1"], "id": ["unit", "period"]},
+}
+
 # The quickstart specification; examples/synthetic-panel/spec.toml must match it (a test checks).
 EXAMPLE_SPEC = """# A Rain specification: one regression, recorded before it runs.
 # Kill rules are set here, before any outcome is read, and applied by code to results.json.
@@ -58,8 +65,7 @@ cluster = "unit"
 label = "exploratory"                 # exploratory | main | confirmatory
 
 [data]
-dataset = "synthetic_panel"
-path = "data/raw/panel.csv"
+dataset = "synthetic_panel"           # a registered dataset (rain data list); data arrive as a view
 
 [[kill_rules]]
 id = "k1"
