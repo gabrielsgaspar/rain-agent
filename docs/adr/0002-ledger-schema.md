@@ -135,6 +135,14 @@ v0 means the type ships in the MVP.
 
 12. Envelope: optional `entry_sha256`, the SHA-256 of the canonical JSON of the whole entry without `body_sha256` and `entry_sha256`. `body_sha256` covers only the body, so `actor`, `created_at`, `links`, `parent_id`, `supersedes`, `visibility` and `origin` were protected only by Git history. New entries carry `entry_sha256`; `rain verify` checks it when present. Entries written earlier have none and stay valid (their envelope is still protected by Git history only). Like `body_sha256`, it is detection, not proof: someone who edits an entry and recomputes both hashes is caught only by the Git-history check in section 2.
 
+**2026-12-08, from milestone M4 (the power gate).** Additive; the schema stays `rain.ledger/1` and no migration is needed.
+
+13. `run.kind` adds `power`: a power check from `rain power`. Its body has a `power` object (method, inputs used, SE, MDE, SESOI, margin, the bar `margin x SESOI`, `passed`, and `basis`: the rows the MDE describes). Its one kill rule, `power.mde > bar`, has `reads_outcome: false`. The power check reads no treatment-outcome contrast, so the `power` object is `process`; the entry as a whole is still marked `outcome`, because `run.kill_rules` is (see "anything wrong" in the M4 pull request).
+14. `read.marginal_only`: only the outcome's marginal moments (mean, variance, share of zeros) on the rows the model fits left the kernel. Only `rain.data.marginal_moments` writes it; `rain log` and `rain.log` refuse a read that sets it. Post-hoc labels (section 5) ignore a read that is both `marginal_only` and `kernel_mediated`; look counts and `rain count` keep it. In `register_first` mode such reads are refused.
+15. `decision` of kind `power_override`, linked to an idea: a human lets the idea explore without a passed power check. The kernel refuses one written by an agent or the kernel.
+16. A `status_change` to `exploring` is refused by the writer (`Ledger.add`, so every route) unless the idea's latest eligible power check passed or a human override exists. In split mode only checks run after the split count: they judge the confirmation part.
+17. A split's `decision.details` gains `share_from` when `rain split --share auto` chose the share: the idea and the power run it came from.
+
 Not changed: `decision.by` stays required. Registering, unblinding and marking a spec as main need a named human (floor rule 2), and a decision with no decider cannot show that. An importer that cannot name one writes `unrecorded` and says so in its report.
 
 ## Open points for Gabriel
