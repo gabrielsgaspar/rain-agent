@@ -39,6 +39,12 @@ def body_sha256(body: dict[str, Any]) -> str:
     return hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
 
 
+def entry_sha256(entry: dict[str, Any]) -> str:
+    """Hash of the whole entry, envelope and body, without the two hash fields."""
+    rest = {k: v for k, v in entry.items() if k not in ("body_sha256", "entry_sha256")}
+    return hashlib.sha256(canonical_json(rest).encode("utf-8")).hexdigest()
+
+
 def file_sha256(path: str | Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
@@ -141,4 +147,5 @@ def make_entry(
     }
     if origin is not None:
         entry["origin"] = origin
+    entry["entry_sha256"] = entry_sha256(entry)
     return entry

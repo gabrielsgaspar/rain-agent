@@ -69,3 +69,56 @@ def test_checkout_with_autocrlf_does_not_look_like_a_modified_entry(project, com
     assert path.is_file() and b"\r" not in path.read_bytes()
     assert verify(Ledger(project)) == []
     assert "ledger/entries/** text eol=lf" in (project / ".gitattributes").read_text("utf-8")
+
+
+def _rewrite(path, change):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    change(data)
+    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def test_new_entries_carry_entry_sha256(project):
+    from rain.ledger.envelope import entry_sha256
+
+    entry = Ledger(project).add("decision", {"what": "x", "by": "y"})
+    assert entry["entry_sha256"] == entry_sha256(entry)
+    # It covers the envelope but not the two hash fields themselves.
+    assert entry_sha256({**entry, "body_sha256": "0" * 64}) == entry["entry_sha256"]
+    changed = {**entry, "actor": {"kind": "human", "name": "someone else"}}
+    assert entry_sha256(changed) != entry["entry_sha256"]
+
+
+def test_envelope_edit_with_body_hash_intact_is_caught(project, commit):
+    ledger = Ledger(project)
+    other = ledger.add("decision", {"what": "a", "by": "y"})
+    entry = ledger.add("decision", {"what": "b", "by": "y"}, links={"idea": other["id"]})
+    commit(project)
+    edits = {
+        "actor": lambda d: d["actor"].update(name="gabriel", kind="human"),
+        "links": lambda d: d.update(links={}),
+        "parent_id": lambda d: d.update(parent_id=other["id"]),
+        "supersedes": lambda d: d.update(supersedes=[other["id"]]),
+        "origin": lambda d: d.update(origin={"path": "old/record.md"}),
+        "visibility": lambda d: d.update(visibility="outcome"),
+    }
+    path = ledger.path_for(entry)
+    original = path.read_text(encoding="utf-8")
+    for name, change in edits.items():
+        path.write_text(original, encoding="utf-8", newline="\n")
+        _rewrite(path, change)
+        problems = verify(ledger)
+        assert any("entry_sha256" in p for p in problems), name
+        assert not any("body_sha256" in p for p in problems), name
+
+
+def test_entry_without_entry_sha256_stays_valid(project, commit):
+    """Entries written before entry_sha256 existed have no such field; no migration."""
+    ledger = Ledger(project)
+    entry = ledger.add("decision", {"what": "x", "by": "y"})
+    path = ledger.path_for(entry)
+    _rewrite(path, lambda d: d.pop("entry_sha256"))
+    commit(project)
+    assert verify(ledger) == []
+    # The body hash still protects the body of such an entry.
+    _rewrite(path, lambda d: d["body"].update(what="changed"))
+    assert any("body_sha256" in p for p in verify(ledger))

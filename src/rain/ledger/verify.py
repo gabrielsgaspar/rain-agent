@@ -2,7 +2,8 @@
 
 Checks, for every entry file:
 1. it parses and matches the envelope and body schemas;
-2. its ``body_sha256`` matches its body;
+2. its ``body_sha256`` matches its body, and its ``entry_sha256`` (when it has one; entries
+   written before it existed do not) matches the whole entry without the two hash fields;
 3. its file name and folder match its id and date;
 and, when the project is a Git repository:
 4. no entry file was modified or deleted after its first commit (Git history is the tamper
@@ -16,7 +17,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from rain.ledger.envelope import body_sha256
+from rain.ledger.envelope import body_sha256, entry_sha256
 from rain.ledger.schema import validate_entry
 from rain.ledger.store import ENTRIES_DIR, Ledger
 
@@ -48,6 +49,8 @@ def verify(ledger: Ledger) -> list[str]:
             continue
         if body_sha256(entry["body"]) != entry["body_sha256"]:
             problems.append(f"{rel}: body does not match body_sha256 (the entry was edited)")
+        if "entry_sha256" in entry and entry_sha256(entry) != entry["entry_sha256"]:
+            problems.append(f"{rel}: entry does not match entry_sha256 (the entry was edited)")
         if path != ledger.path_for(entry):
             problems.append(f"{rel}: file name or folder does not match the entry's id and date")
 
