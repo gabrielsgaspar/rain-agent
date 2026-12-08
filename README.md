@@ -64,7 +64,9 @@ To pin one R version, set `RAIN_RSCRIPT` to its full path, for example `setx RAI
 
 On this machine R was not on PATH, and `rain estimate` found it by rule 3. Not run here: the `git+https` install line (I installed from a local copy with `uv tool install --from <folder> rain-agent`), the uv, Git and R installers, and the `install.packages` line (jsonlite and fixest were already installed). Windows 10, PowerShell 7 and other R versions are untested.
 
-To use the Claude Code plugin (needs Claude Code 2.1.295 or later and `rain` on your PATH), run `/plugin marketplace add gabrielsgaspar/rain-agent` inside Claude Code, then `/plugin install rain@rain`.
+To use the Claude Code plugin, **install the Python package first** (the `uv tool install` line above), check that `rain --version` works in a new terminal, and only then run `/plugin marketplace add gabrielsgaspar/rain-agent` inside Claude Code, then `/plugin install rain@rain`. It needs Claude Code 2.1.295 or later, and a POSIX shell for hooks (Git Bash on Windows, which Claude Code already uses).
+
+If `rain` is not on PATH when Claude Code starts, the plugin does not break your other work. A warning appears at session start, edits to files under `ledger/entries/` are blocked (the guard cannot run, so it refuses), and every other Edit and Write works. Install the package and restart Claude Code. Observed on Claude Code 2.1.335.
 
 ## Quickstart (about 10 minutes)
 

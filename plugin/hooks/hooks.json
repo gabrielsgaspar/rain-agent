@@ -3,7 +3,10 @@
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "rain hook session-start" }
+          {
+            "type": "command",
+            "command": "rain hook session-start || { s=$?; [ $s -eq 127 ] && echo '{\"systemMessage\": \"Rain: the `rain` command is not installed or not on PATH, so the Rain ledger guard cannot run. Edits to ledger/entries are blocked until it is. Other edits work. Install the Python package (uv tool install git+https://github.com/gabrielsgaspar/rain-agent.git), then restart Claude Code.\", \"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"The `rain` command is missing, so Rain skills and the ledger cannot run. Tell the user to install the rain-agent Python package and restart Claude Code. Do not write ledger files by hand.\"}}' || exit $s; }"
+          }
         ]
       }
     ],
@@ -14,6 +17,49 @@
           {
             "type": "command",
             "command": "rain hook protect-ledger",
+            "if": "Edit(**/ledger/entries/**)",
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "rain hook protect-ledger",
+            "if": "Edit(//**/ledger/entries/**)",
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "rain hook protect-ledger",
+            "if": "Write(**/ledger/entries/**)",
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "rain hook protect-ledger",
+            "if": "Write(//**/ledger/entries/**)",
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "rain hook protect-ledger",
+            "if": "MultiEdit(**/ledger/entries/**)",
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "rain hook protect-ledger",
+            "if": "MultiEdit(//**/ledger/entries/**)",
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "rain hook protect-ledger",
+            "if": "NotebookEdit(**/ledger/entries/**)",
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "rain hook protect-ledger",
+            "if": "NotebookEdit(//**/ledger/entries/**)",
             "onFailure": "block"
           }
         ]

@@ -1,7 +1,10 @@
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 PLUGIN = REPO / "plugin"
@@ -83,3 +86,51 @@ def test_hook_reads_a_payload_with_a_utf8_bom():
         capture_output=True,
     )
     assert done.returncode == 2
+
+
+def _hooks() -> dict:
+    return json.loads((PLUGIN / "hooks" / "hooks.json").read_text("utf-8"))["hooks"]
+
+
+def test_guard_runs_only_on_ledger_paths_and_blocks_on_failure():
+    """With `rain` missing the guard fails, and onFailure blocks. The `if` limits that to ledger
+    paths, so every other Edit and Write keeps working. Observed in Claude Code 2.1.335."""
+    group = _hooks()["PreToolUse"][0]
+    tools = group["matcher"].split("|")
+    rules = set()
+    for hook in group["hooks"]:
+        assert hook["command"] == "rain hook protect-ledger"
+        assert hook["onFailure"] == "block"
+        assert "if" in hook, "a guard with no `if` blocks every edit when rain is missing"
+        rules.add(hook["if"])
+    # Relative to the project, and absolute (`//`): a path in another project is guarded too.
+    assert rules == {f"{t}({p}/ledger/entries/**)" for t in tools for p in ("**", "//**")}
+
+
+def _sh(command: str, path_dir: Path) -> subprocess.CompletedProcess:
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("hooks run in a POSIX shell; none found")
+    env = {"PATH": str(path_dir)}
+    return subprocess.run([bash, "-c", command], env=env, capture_output=True, text=True)
+
+
+def test_session_start_warns_loudly_when_rain_is_missing(tmp_path):
+    command = _hooks()["SessionStart"][0]["hooks"][0]["command"]
+    done = _sh(command, tmp_path)  # tmp_path is empty: no `rain`
+    assert done.returncode == 0
+    out = json.loads(done.stdout)
+    assert "not installed or not on PATH" in out["systemMessage"]
+    assert "install" in out["hookSpecificOutput"]["additionalContext"].lower()
+    assert out["hookSpecificOutput"]["hookEventName"] == "SessionStart"
+
+
+@pytest.mark.parametrize("code", [0, 3])
+def test_session_start_passes_a_working_or_failing_rain_through(tmp_path, code):
+    fake = tmp_path / "rain"
+    fake.write_text(f"#!/bin/sh\necho status line\nexit {code}\n", encoding="utf-8", newline="\n")
+    fake.chmod(0o755)
+    command = _hooks()["SessionStart"][0]["hooks"][0]["command"]
+    done = _sh(command, tmp_path)
+    assert done.returncode == code
+    assert done.stdout.strip() == "status line"  # no warning when rain exists
