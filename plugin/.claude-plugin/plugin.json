@@ -1,7 +1,7 @@
 {
   "name": "rain",
   "version": "0.1.0-alpha.1",
-  "description": "Rain: setup interview, ledger and estimator skills. Agents do the work; the ledger proves it was done honestly.",
+  "description": "Rain: setup interview, ledger, estimator and power-check skills. Agents do the work; the ledger proves it was done honestly.",
   "author": { "name": "Gabriel Gaspar" },
   "license": "Apache-2.0",
   "keywords": ["research", "economics", "econometrics", "ledger", "reproducibility"]

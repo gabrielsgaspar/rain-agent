@@ -34,11 +34,14 @@ def outcome_reads(
     outcomes: Iterable[str] | None = None,
     scope: str | None = None,
     before: str | None = None,
+    skip_marginal: bool = False,
 ) -> Iterator[dict[str, Any]]:
     """Read entries that served an outcome column: a look.
 
     ``None`` for ``dataset`` or ``outcomes`` means any; ``scope`` keeps reads on overlapping
     rows; ``before`` keeps reads created strictly earlier. Self-reported reads count too.
+    ``skip_marginal`` drops the kernel's marginal-moments reads for power checks (post-hoc
+    labels ignore them; look counts keep them).
     """
     wanted = set(outcomes) if outcomes is not None else None
     for entry in entries:
@@ -53,6 +56,8 @@ def outcome_reads(
         if scope is not None and not overlaps(scope, body.get("row_scope", "all")):
             continue
         if before is not None and entry["created_at"] >= before:
+            continue
+        if skip_marginal and body.get("marginal_only") and body.get("kernel_mediated"):
             continue
         yield entry
 
@@ -143,11 +148,13 @@ def label_post_hoc(
     """A copy of a spec or idea body with ``post_hoc`` set on it and on each kill rule.
 
     Post hoc means: an earlier read served the same outcome column of the same dataset on
-    overlapping rows. A spec runs on its ``row_scope``; an idea on any rows. An idea that
-    names no outcome (or no dataset) is checked against any outcome (or any dataset): when
-    the kernel cannot tell, it assumes the worst. A caller may set ``post_hoc: true`` (a
-    look outside the ledger), never ``false``. A kill rule's ``set_at`` is when the kernel
-    first recorded it; a different time the caller gave is kept as ``set_at_claimed``.
+    overlapping rows. The kernel's marginal-moments reads for power checks do not count: they
+    hold no contrast with treatment (``rain.data.marginal_moments``). A spec runs on its
+    ``row_scope``; an idea on any rows. An idea that names no outcome (or no dataset) is
+    checked against any outcome (or any dataset): when the kernel cannot tell, it assumes the
+    worst. A caller may set ``post_hoc: true`` (a look outside the ledger), never ``false``.
+    A kill rule's ``set_at`` is when the kernel first recorded it; a different time the
+    caller gave is kept as ``set_at_claimed``.
     """
     body = copy.deepcopy(body)
     if entry_type == "spec":
@@ -160,7 +167,10 @@ def label_post_hoc(
         scope = "all"
 
     def looked(before: str | None) -> bool:
-        return any(next(outcome_reads(entries, d, outcomes, scope, before), None) for d in datasets)
+        return any(
+            next(outcome_reads(entries, d, outcomes, scope, before, skip_marginal=True), None)
+            for d in datasets
+        )
 
     body["post_hoc"] = bool(body.get("post_hoc")) or looked(None)
     related = list(_related(entries, entry_type, body, links, supersedes))
