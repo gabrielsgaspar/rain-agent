@@ -89,6 +89,13 @@
       "items": {
         "type": "string"
       }
+    },
+    "kill_criteria_text": {
+      "description": "Kill criteria as prose, from a record that has no machine form. Never applied by code: only kill_rules are.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   }
 }

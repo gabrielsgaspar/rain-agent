@@ -23,8 +23,19 @@
     "script": {
       "type": "object",
       "required": [
-        "path",
-        "sha256"
+        "path"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "sha256"
+          ]
+        },
+        {
+          "required": [
+            "commit"
+          ]
+        }
       ],
       "properties": {
         "path": {
@@ -32,6 +43,11 @@
         },
         "sha256": {
           "type": "string"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$",
+          "description": "The commit the script ran at, when its file hash was not recorded"
         }
       }
     },
@@ -141,6 +157,13 @@
     },
     "notes": {
       "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "estimate",
+        "data"
+      ],
+      "description": "estimate (the default when absent) or data: a run that acquires or builds data"
     }
   }
 }

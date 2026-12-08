@@ -82,12 +82,17 @@ def cmd_list(args: argparse.Namespace) -> int:
     if not entries:
         print("No entries.")
         return 0
-    print(f"{'id':26}  {'created (UTC)':19}  {'type':14}  {'actor':6}  summary")
+    print(f"{'id':26}  {'date (UTC)':19}  {'type':14}  {'actor':6}  summary")
     for e in entries:
-        print(
-            f"{e['id']:26}  {e['created_at'][:19]:19}  {e['type']:14}  "
-            f"{e['actor']['kind']:6}  {_summary(e)}"
+        # An imported entry shows its record's own date, marked with *; others their creation.
+        date = (
+            f"{e['origin']['date'][:18]}*" if e.get("origin", {}).get("date") else e["created_at"]
         )
+        print(
+            f"{e['id']:26}  {date[:19]:19}  {e['type']:14}  {e['actor']['kind']:6}  {_summary(e)}"
+        )
+    if any(e.get("origin", {}).get("date") for e in entries):
+        print("* imported: the date of the original record (`rain show <id>` gives its source)")
     return 0
 
 

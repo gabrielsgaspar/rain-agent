@@ -107,8 +107,13 @@ def make_entry(
     links: dict[str, Any] | None = None,
     parent_id: str | None = None,
     supersedes: list[str] | None = None,
+    origin: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Return a complete entry, ready for :meth:`rain.ledger.store.Ledger.write`."""
+    """Return a complete entry, ready for :meth:`rain.ledger.store.Ledger.write`.
+
+    ``origin`` marks an entry imported from an existing record: {path, date, date_kind,
+    sha256}. ``created_at`` stays the time of writing; ``origin.date`` is the record's own.
+    """
     from rain import __version__
     from rain.ledger.schema import outcome_fields
 
@@ -117,7 +122,7 @@ def make_entry(
     commit, dirty = git_state(root)
     # Fields the schema marks as results make the entry "outcome" (ADR 0002; decision F2).
     outcome = any(body.get(field) for field in outcome_fields(entry_type))
-    return {
+    entry = {
         "schema": SCHEMA_ID,
         "id": new_id(),
         "type": entry_type,
@@ -133,3 +138,6 @@ def make_entry(
         "body": body,
         "body_sha256": body_sha256(body),
     }
+    if origin is not None:
+        entry["origin"] = origin
+    return entry
