@@ -1,6 +1,6 @@
 # ADR 0003: Where the split assignment lives
 
-- Status: **proposed** 2026-12-08 (milestone M3; needs Gabriel's acceptance)
+- Status: **accepted** 2026-12-08 (M3 review: decision M1)
 - Date: 2026-12-08
 - Depends on: ADR 0001 (the kernel owns data access), ADR 0002 (no data in the ledger), decision B2 (split mode), floor rule 1
 

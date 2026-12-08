@@ -32,3 +32,7 @@ Decisions Gabriel made at each gate of the kickoff. Newest last. The working nam
 - **Location: a new private GitHub repo `rain-agent`** under Gabriel's account.
 - **Python 3.12+.**
 - **Goal stated by Gabriel:** write a paper describing the workflow, with examples of novel papers produced with the agent.
+
+## M3 review (2026-12-08)
+
+- **M1: split assignment.** ADR 0003 accepted as written ("Accept ADR 0003"): no assignment file; the ledger keeps the split's inputs and the assignment's SHA-256, and every view re-derives and checks it. Its four open questions stay open.
