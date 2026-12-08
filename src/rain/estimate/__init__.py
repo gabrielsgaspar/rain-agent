@@ -27,7 +27,7 @@ from rain.backends import BackendError, run_r
 from rain.config import load as load_config
 from rain.ledger.envelope import file_sha256, now_utc
 from rain.ledger.schema import SchemaError, validate
-from rain.ledger.store import Ledger
+from rain.ledger.store import Ledger, project_path
 from rain.rules import evaluate_all, verdict
 
 ESTIMATORS = {"fe": "Linear regression with fixed effects (fixest::feols)"}
@@ -128,7 +128,13 @@ def run_spec(spec_path: Path, root: Path | None = None) -> EstimateResult:
             "fixed_effects": spec["fixed_effects"],
             "cluster": spec["cluster"],
             "sample_filters": [],
-            "datasets": [{"id": data["dataset"], "path": data["path"], "sha256": data_sha}],
+            "datasets": [
+                {
+                    "id": data["dataset"],
+                    "path": project_path(data_path, ledger.root),
+                    "sha256": data_sha,
+                }
+            ],
             "label": spec["label"],
             "post_hoc": None,
             "kill_rules": stamped_rules,
@@ -180,7 +186,10 @@ def run_spec(spec_path: Path, root: Path | None = None) -> EstimateResult:
         out_dir = ledger.root / "outputs" / "rain" / "runs" / spec_entry["id"]
         out_dir.mkdir(parents=True, exist_ok=True)
         results_path = out_dir / "results.json"
-        results_path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+        # LF on every system: the run entry stores this file's hash.
+        results_path.write_text(
+            json.dumps(results, indent=2) + "\n", encoding="utf-8", newline="\n"
+        )
         body.update(
             {
                 "estimates": results["estimates"],
@@ -194,7 +203,7 @@ def run_spec(spec_path: Path, root: Path | None = None) -> EstimateResult:
                 },
                 "outputs": [
                     {
-                        "path": str(results_path.relative_to(ledger.root)),
+                        "path": project_path(results_path, ledger.root),
                         "sha256": file_sha256(results_path),
                     }
                 ],
