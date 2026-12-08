@@ -7,8 +7,11 @@ pass the same golden tests before they are offered.
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from importlib import resources
 from pathlib import Path
@@ -21,23 +24,50 @@ class BackendError(RuntimeError):
     """The backend is missing or failed. The message states the real cause."""
 
 
+def _version_key(folder: Path) -> tuple[int, ...]:
+    return tuple(int(n) for n in re.findall(r"\d+", folder.name))
+
+
+def _windows_rscript() -> str | None:
+    """The newest ``C:\\Program Files\\R\\R-*\\bin\\Rscript.exe``, where R's installer puts it."""
+    base = Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "R"
+    installs = sorted(base.glob("R-*"), key=_version_key, reverse=True)
+    found = [i / "bin" / "Rscript.exe" for i in installs if (i / "bin" / "Rscript.exe").is_file()]
+    return str(found[0]) if found else None
+
+
 def rscript() -> str:
-    found = shutil.which("Rscript")
+    """Find Rscript: ``RAIN_RSCRIPT``, then PATH, then (Windows only) the newest R install."""
+    chosen = os.environ.get("RAIN_RSCRIPT")
+    if chosen:
+        if not Path(chosen).is_file():
+            raise BackendError(
+                f"RAIN_RSCRIPT is set to {chosen!r}, but no file is there. Set it to the full "
+                "path of Rscript (on Windows, for example C:\\Program Files\\R\\R-4.4.1\\bin\\"
+                "Rscript.exe), or remove the variable."
+            )
+        return chosen
+    found = shutil.which("Rscript") or (_windows_rscript() if sys.platform == "win32" else None)
     if not found:
         raise BackendError(
-            "Rscript was not found on PATH. Install R 4.3 or newer, then the R packages "
-            'jsonlite and fixest: Rscript -e \'install.packages(c("jsonlite", "fixest"))\''
+            "Rscript was not found: not in RAIN_RSCRIPT, not on PATH"
+            + (r", and not in C:\Program Files\R\R-*\bin" if sys.platform == "win32" else "")
+            + ". Install R 4.3 or newer, then either add its bin folder to PATH or set "
+            "RAIN_RSCRIPT to the full path of Rscript. Then install the R packages: "
+            "Rscript -e \"install.packages(c('jsonlite', 'fixest'))\""
         )
     return found
 
 
 def r_available(packages: tuple[str, ...] = ("jsonlite", "fixest")) -> bool:
     """True if Rscript exists and every package in ``packages`` loads."""
-    if not shutil.which("Rscript"):
+    try:
+        script = rscript()
+    except BackendError:
         return False
     names = ", ".join(f'"{p}"' for p in packages)
     check = f"quit(status = !all(sapply(c({names}), requireNamespace, quietly = TRUE)))"
-    result = subprocess.run([rscript(), "-e", check], capture_output=True, text=True)
+    result = subprocess.run([script, "-e", check], capture_output=True, text=True)
     return result.returncode == 0
 
 
