@@ -122,6 +122,15 @@ v0 means the type ships in the MVP.
 4. `run.kind`: `estimate` (default) or `data`, so acquire and build runs have a home.
 5. `idea.kill_criteria_text`: prose kill criteria, kept apart from `kill_rules`, which code applies.
 
+**2026-12-08, from milestone M3.** All additive; the schema stays `rain.ledger/1`.
+
+6. `read.purpose` adds `split`: the read `rain split` makes of the unit and strata columns.
+7. `spec.row_scope`: the rows a spec runs on. Specs written before M3 have none and ran on all rows.
+8. `idea.outcome` and `idea.post_hoc`. An idea with no outcome is labelled against any outcome read (the kernel assumes the worst).
+9. Kill rules gain `post_hoc`, set by the kernel. A rule's `set_at` is when the kernel first recorded it (in this entry or a related earlier idea or spec); a different time the writer gave is kept as `set_at_claimed`. Without this, a writer could backdate a rule past a read.
+10. `data_source.path` and `data_source.predetermined`; `column_roles` maps each role to its columns.
+11. A split is a `decision` of kind `split` (ADR 0003).
+
 Not changed: `decision.by` stays required. Registering, unblinding and marking a spec as main need a named human (floor rule 2), and a decision with no decider cannot show that. An importer that cannot name one writes `unrecorded` and says so in its report.
 
 ## Open points for Gabriel

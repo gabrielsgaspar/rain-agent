@@ -16,9 +16,12 @@ Rain is project-agnostic. You install it once and use it in any research reposit
 | The ledger: one JSON file per entry, schemas for all 13 entry types, `log`, `list`, `show`, `verify` (against Git history), `index` | Works |
 | `rain.toml` with defaults and **the floor** (seven rules no setting can lower) | Works |
 | Python API for your own scripts: `rain.log_read`, `rain.log_run`, `rain.log` | Works |
-| `rain estimate`: fixed-effects regression in R (`fixest`), with spec, read and run entries and kill rules applied by code | Works, with a golden test |
+| Dataset registry from ledger entries: `rain data add` (file hash, column roles, predetermined columns), `rain data list` | Works |
+| Data views: `rain.view(...)` and `rain view` serve only the requested columns and allowed rows, and write the `read` entry first | Works; streams files of 1 million rows |
+| Credibility modes enforced on the data: `rain split` (stratified, sealed by hash, ADR 0003), `register_first`, `look_logging` | Works; `--share auto` waits for the power gate (M4) |
+| Automatic post-hoc labels on specs, ideas and kill rules; `rain count` and "specification N of M" | Works |
+| `rain estimate`: fixed-effects regression in R (`fixest`) through a data view, with spec, read and run entries and kill rules applied by code | Works, with a golden test |
 | Claude Code plugin: setup interview, ledger and fixed-effects skills; a referee agent; a hook that blocks edits to ledger files | Works (backstop only, see ADR 0001) |
-| Data views that enforce a sample split before any count; automatic post-hoc labels | Not yet (milestone M3) |
 | Power gate, DiD and event-study estimators, `trace`, novelty check, unattended runs, learner | Not yet (M4 to M9) |
 
 ## Install (about 2 minutes)
@@ -75,16 +78,33 @@ rain status
 Make a small synthetic panel with a known effect of 2.0 and estimate it:
 
 ```bash
-rain example            # writes data/raw/panel.csv and spec.toml; never overwrites
+rain example            # writes data/raw/panel.csv and spec.toml (never overwrites), registers the panel
 rain estimate spec.toml
 rain list
 rain verify
 git add -A && git commit -m "First Rain entries"
 ```
 
-`rain estimate` writes three entries: the specification (before anything runs), the read (which outcome, treatment and covariate columns, on which rows) and the run (estimates, rows used and dropped, kill rules). The results file is saved under `outputs/rain/runs/`.
+`rain estimate` writes three entries: the specification (before anything runs), the read (which outcome, treatment and covariate columns, on which rows) and the run (estimates, rows used and dropped, kill rules). The results file is saved under `outputs/rain/runs/`. It also prints "This is specification N of M run on these rows."; `rain count --dataset synthetic_panel --outcome y` shows the full count.
 
-From your own Python analysis code:
+Register your own data before any analysis reads it. Every column served needs a role:
+
+```bash
+rain data add panel --path data/raw/panel.csv --use-restriction public --roles outcome=y treatment=d covariate=x1,state id=unit,period --predetermined state
+rain data list
+```
+
+In your own analysis code, get data through a view. It holds only the columns you ask for and only the rows your credibility mode allows, and the read is recorded before you get the path:
+
+```python
+import rain
+
+path = rain.view("panel", columns=["y", "d", "unit"], purpose="estimate")
+```
+
+R scripts use `rain view panel --columns y d unit --purpose estimate`, which prints the path.
+
+If a script reads data some other way, record it yourself:
 
 ```python
 import rain
@@ -113,7 +133,15 @@ Chosen at `rain init` (decision B2):
 - `register_first`: the analysis is registered before any outcome is read.
 - `look_logging`: every look at an outcome is logged, and each estimate is reported with the number of specifications tried on the same rows.
 
-In this alpha the mode is recorded but not yet enforced on the data (M3).
+How the kernel enforces each mode on the data:
+
+- `split`: `rain split --dataset panel --unit unit --strata state --share 0.5 --seed 7` assigns units once, stratified. It is refused after any outcome read and refused a second time. Before the split, no outcome column is served; after it, every view holds exploration rows only. No unit ids are stored: the ledger keeps the seed and the assignment's hash, and every view re-derives and checks it (ADR 0003). `--share auto` needs the power gate (M4).
+- `register_first`: an outcome column is served only for an idea with a `decision` of kind `registration` written by a human.
+- `look_logging`: every outcome column served is a `read` entry, so every look is counted.
+
+In every mode, a spec, an idea or a kill rule written after a read of the same outcome on overlapping rows is labelled `post_hoc: true` by the kernel.
+
+What this does not cover: a script that opens the data file directly. The views control only what goes through the kernel.
 
 ## The floor
 
