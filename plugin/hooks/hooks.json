@@ -3,7 +3,7 @@
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "rain status --brief 2>/dev/null || true" }
+          { "type": "command", "command": "rain hook session-start" }
         ]
       }
     ],
@@ -13,7 +13,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/protect_ledger.py\""
+            "command": "rain hook protect-ledger",
+            "onFailure": "block"
           }
         ]
       }

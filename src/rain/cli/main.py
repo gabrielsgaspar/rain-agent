@@ -170,6 +170,24 @@ def cmd_example(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_hook(args: argparse.Namespace) -> int:
+    """Commands for hooks.json. Same on every system; see ``rain.hooks``."""
+    if args.hook == "protect-ledger":
+        from rain.hooks import run_protect_ledger
+
+        # UTF-8, and drop a BOM: Windows PowerShell 5.1 puts one in front of piped text, which
+        # would make the payload unreadable and let the edit through.
+        sys.stdin.reconfigure(encoding="utf-8-sig")
+        return run_protect_ledger(sys.stdin, sys.stderr)
+    # session-start: a short status line, and silence outside a Rain project
+    try:
+        args.brief = True
+        cmd_status(args)
+    except (LedgerError, ConfigError):
+        pass
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="rain",
@@ -221,6 +239,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("estimate", help="run one specification file and record it")
     p.add_argument("spec", help="specification file (TOML)")
     p.set_defaults(func=cmd_estimate)
+    p = sub.add_parser("hook", help="commands that Claude Code hooks call (plugin/hooks)")
+    p.add_argument("hook", choices=["protect-ledger", "session-start"])
+    p.set_defaults(func=cmd_hook)
     p = sub.add_parser("example", help="write the quickstart's synthetic panel and spec")
     p.add_argument("path", nargs="?", default=".")
     p.add_argument("--seed", type=int, default=1)
