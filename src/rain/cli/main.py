@@ -195,9 +195,13 @@ def cmd_split(args: argparse.Namespace) -> int:
 
     share = args.share if args.share == "auto" else float(args.share)
     entry = draw_split(
-        args.dataset, unit=args.unit, strata=args.strata, share=share, seed=args.seed,
+        args.dataset,
+        unit=args.unit,
+        strata=args.strata,
+        share=share,
+        seed=args.seed,
         root=args.root,
-    )  # fmt: skip
+    )
     units = entry["body"]["details"]["units"]
     print(
         f"Split {args.dataset}: {units['exploration']} units to exploration, "
@@ -209,8 +213,11 @@ def cmd_split(args: argparse.Namespace) -> int:
 def cmd_view(args: argparse.Namespace) -> int:
     from rain.data import view
 
-    print(view(args.dataset, args.columns, args.purpose, links=_parse_links(args.link),
-               root=args.root))  # fmt: skip
+    print(
+        view(
+            args.dataset, args.columns, args.purpose, links=_parse_links(args.link), root=args.root
+        )
+    )
     return 0
 
 
@@ -358,8 +365,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["public", "licensed", "restricted", "unclassified"],
         help="unclassified counts as restricted (floor rule 6)",
     )
-    q.add_argument("--roles", nargs="+", required=True, help="role=col1,col2 ... (outcome, "
-                   "treatment, covariate, id, other)")  # fmt: skip
+    q.add_argument(
+        "--roles",
+        nargs="+",
+        required=True,
+        help="role=col1,col2 ... (outcome, treatment, covariate, id, other)",
+    )
     q.add_argument("--predetermined", help="col1,col2: columns fixed before treatment")
     q.set_defaults(func=cmd_data_add)
     q = data_sub.add_parser("list", help="the current registry, newest first")

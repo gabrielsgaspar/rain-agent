@@ -27,6 +27,22 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
+def project_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """A fresh Rain project in a given credibility mode, in its own Git repository."""
+    monkeypatch.setenv("RAIN_ACTOR_KIND", "human")
+    monkeypatch.setenv("RAIN_ACTOR_NAME", "test")
+
+    def _make(mode: str) -> Path:
+        root = tmp_path / mode
+        root.mkdir()
+        _git(root, "init", "-q")
+        init(root, f"{mode}-project", mode)
+        return root
+
+    return _make
+
+
+@pytest.fixture
 def panel():
     """Write the quickstart panel into a project and register it, as `rain example` does."""
     from rain.data import add_dataset
