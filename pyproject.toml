@@ -1,0 +1,34 @@
+[project]
+name = "rain-agent"
+version = "0.1.0a1"
+description = "Rain: a research agent for empirical social science. Agents do the work; the ledger proves it was done honestly."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "Gabriel Gaspar" }]
+dependencies = ["jsonschema>=4.20"]
+
+[project.scripts]
+rain = "rain.cli.main:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rain"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["needs_r: needs Rscript and the fixest package; skipped when absent"]

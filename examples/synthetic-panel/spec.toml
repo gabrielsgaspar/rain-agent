@@ -1,0 +1,31 @@
+# A Rain specification: one regression, recorded before it runs.
+# Kill rules are set here, before any outcome is read, and applied by code to results.json.
+
+[spec]
+estimator = "fe"                      # linear regression with fixed effects (fixest::feols)
+outcome = "y"
+treatment = "d"
+controls = ["x1"]
+fixed_effects = ["unit", "period"]
+cluster = "unit"
+label = "exploratory"                 # exploratory | main | confirmatory
+
+[data]
+dataset = "synthetic_panel"
+path = "data/raw/panel.csv"
+
+[[kill_rules]]
+id = "k1"
+field = "estimates.d.se"
+op = ">"
+value = 0.5
+says = "The design cannot tell an effect of 1 from zero: the standard error is above 0.5."
+reads_outcome = true
+
+[[kill_rules]]
+id = "k2"
+field = "n_obs"
+op = "<"
+value = 1000
+says = "Fewer than 1,000 unit-periods are usable."
+reads_outcome = false

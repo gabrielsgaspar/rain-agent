@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rain.ledger/1/run",
+  "title": "Body of a 'run' entry (ADR 0002, section 4)",
+  "type": "object",
+  "required": [
+    "status",
+    "kernel_mediated"
+  ],
+  "properties": {
+    "status": {
+      "enum": [
+        "ok",
+        "failed",
+        "killed",
+        "stopped"
+      ]
+    },
+    "kernel_mediated": {
+      "type": "boolean",
+      "description": "true when the kernel ran the estimator; false when a script logged itself"
+    },
+    "script": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      }
+    },
+    "seed": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "environment_lock_sha256": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "ended_at": {
+      "type": "string"
+    },
+    "rows": {
+      "type": "object",
+      "properties": {
+        "in": {
+          "type": "integer"
+        },
+        "out": {
+          "type": "integer"
+        },
+        "dropped": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "object",
+      "description": "Checks that do not use the outcome (process)."
+    },
+    "estimates": {
+      "type": "object",
+      "x-rain-visibility": "outcome"
+    },
+    "kill_rules": {
+      "type": "array",
+      "x-rain-visibility": "outcome",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "field",
+          "met"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "value": {},
+          "observed": {},
+          "met": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "reads_outcome": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "backend": {
+      "type": "object"
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cost": {
+      "type": "object"
+    },
+    "error": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

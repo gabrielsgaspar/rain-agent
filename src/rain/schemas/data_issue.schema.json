@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rain.ledger/1/data_issue",
+  "title": "Body of a 'data_issue' entry (ADR 0002, section 4)",
+  "type": "object",
+  "required": [
+    "dataset",
+    "what"
+  ],
+  "properties": {
+    "dataset": {
+      "type": "string"
+    },
+    "what": {
+      "type": "string"
+    },
+    "how_found": {
+      "type": "string"
+    },
+    "rows_affected": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "fix": {
+      "type": "string"
+    }
+  }
+}

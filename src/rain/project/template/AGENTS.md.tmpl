@@ -1,0 +1,16 @@
+# AGENTS.md
+
+Rules for every agent working in this research project. It uses Rain
+(https://github.com/gabrielsgaspar/rain-agent, private for now).
+
+- Read `RESEARCH.md` first.
+- Record every read and run: use `rain estimate`, or call `rain.log_read` and `rain.log_run`
+  from your own scripts. Never write files under `ledger/` by hand.
+- Ledger entries are never edited or deleted. A correction is a new entry that supersedes
+  the old one.
+- `data/raw/` is read-only.
+- Set kill rules before you read any outcome they depend on.
+- Registering, unblinding, marking a specification as main and changing a kill rule after
+  it is set are for a human. Prepare them; do not complete them.
+- Never put data, credentials or personal identifiers in Git or in a ledger entry.
+- A stop always states the real cause.

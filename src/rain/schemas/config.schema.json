@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rain.config/1",
+  "title": "rain.toml (docs/review/03-parameters.md)",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "object",
+      "required": [
+        "name",
+        "credibility_mode"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "credibility_mode": {
+          "enum": [
+            "split",
+            "register_first",
+            "look_logging"
+          ]
+        }
+      }
+    },
+    "split": {
+      "type": "object",
+      "properties": {
+        "unit": {
+          "type": "string"
+        },
+        "strata": {
+          "type": "array"
+        },
+        "share": {
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "exclusiveMaximum": 1
+            }
+          ]
+        }
+      }
+    },
+    "power": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "number"
+        },
+        "alpha": {
+          "type": "number"
+        },
+        "margin": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "base_rates_from": {
+          "enum": [
+            "fit_rows"
+          ]
+        }
+      }
+    },
+    "autonomy": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "enum": [
+            0,
+            1,
+            2
+          ]
+        }
+      }
+    },
+    "unattended": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "budget": {
+      "type": "object"
+    },
+    "novelty": {
+      "type": "object"
+    },
+    "estimators": {
+      "type": "object",
+      "properties": {
+        "backend": {
+          "enum": [
+            "r",
+            "python",
+            "stata"
+          ]
+        },
+        "stata_path": {
+          "type": "string"
+        }
+      }
+    },
+    "reports": {
+      "type": "object",
+      "properties": {
+        "cadence": {
+          "type": "string"
+        },
+        "channel": {
+          "const": "file"
+        }
+      }
+    },
+    "delegation": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        }
+      }
+    },
+    "hard_limits": {
+      "type": "object"
+    },
+    "trace": {
+      "type": "object"
+    }
+  }
+}

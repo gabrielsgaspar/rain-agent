@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rain.ledger/1/spec",
+  "title": "Body of a 'spec' entry (ADR 0002, section 4)",
+  "type": "object",
+  "required": [
+    "estimator",
+    "backend",
+    "outcome",
+    "datasets",
+    "label"
+  ],
+  "properties": {
+    "estimator": {
+      "type": "string"
+    },
+    "backend": {
+      "type": "string"
+    },
+    "backend_version": {
+      "type": "string"
+    },
+    "skill_version": {
+      "type": "string"
+    },
+    "outcome": {
+      "type": "string"
+    },
+    "treatment": {
+      "type": "string"
+    },
+    "controls": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "fixed_effects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cluster": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sample_filters": {
+      "type": "array"
+    },
+    "datasets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "label": {
+      "enum": [
+        "exploratory",
+        "main",
+        "confirmatory"
+      ]
+    },
+    "post_hoc": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Set by the kernel from read entries (M3). null means not yet checked."
+    },
+    "kill_rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "field",
+          "op",
+          "value",
+          "says"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "<",
+              "<=",
+              ">",
+              ">=",
+              "==",
+              "!="
+            ]
+          },
+          "value": {},
+          "says": {
+            "type": "string"
+          },
+          "set_at": {
+            "type": "string"
+          },
+          "set_by": {
+            "type": "object"
+          },
+          "reads_outcome": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

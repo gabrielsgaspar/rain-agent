@@ -1,0 +1,35 @@
+# Rain project configuration. Parameters: docs/review/03-parameters.md in the rain-agent repo.
+# Some rules (the floor) cannot be changed here; `rain status` lists them.
+
+[project]
+name = "{name}"
+# split | register_first | look_logging (see RESEARCH.md)
+credibility_mode = "{mode}"
+
+[power]
+target = 0.80
+alpha = 0.05
+margin = 0.8            # the MDE must be at most margin x the smallest effect of interest
+
+[autonomy]
+level = 1               # 0 suggest only, 1 run in a sandbox, 2 commit to an exploration branch
+
+[unattended]
+enabled = false
+
+[budget]
+usd_per_run = 10        # placeholder; set your own
+max_hours = 8
+max_specs_per_idea = 20
+
+[estimators]
+backend = "r"           # r in v0; python and stata once they pass the golden tests
+
+[reports]
+cadence = "daily"
+channel = "file"
+
+[delegation]
+# Your own words: what agents may decide without asking you. Dated.
+text = ""
+date = ""

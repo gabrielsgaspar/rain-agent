@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rain.results/1",
+  "title": "What an estimator backend returns (ADR 0001, section 2)",
+  "type": "object",
+  "required": [
+    "estimator",
+    "backend",
+    "estimates",
+    "n_obs",
+    "rows"
+  ],
+  "properties": {
+    "estimator": {
+      "type": "string"
+    },
+    "backend": {
+      "type": "string"
+    },
+    "backend_versions": {
+      "type": "object"
+    },
+    "estimates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "estimate",
+          "se"
+        ],
+        "properties": {
+          "estimate": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "se": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "ci_low": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "ci_high": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "p_value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "n_obs": {
+      "type": "integer"
+    },
+    "rows": {
+      "type": "object",
+      "required": [
+        "in",
+        "out"
+      ],
+      "properties": {
+        "in": {
+          "type": "integer"
+        },
+        "out": {
+          "type": "integer"
+        },
+        "dropped": {
+          "type": "object"
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "object"
+    },
+    "vcov": {
+      "type": "string"
+    }
+  }
+}
