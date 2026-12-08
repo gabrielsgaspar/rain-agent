@@ -60,6 +60,12 @@
             ]
           }
         }
+      },
+      "properties": {
+        "robustness": {
+          "type": "object",
+          "description": "Checks that use the outcome (rd: other bandwidths, placebo cutoffs). Not a term."
+        }
       }
     },
     "n_obs": {

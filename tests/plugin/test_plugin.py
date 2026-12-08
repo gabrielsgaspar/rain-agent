@@ -32,7 +32,7 @@ def test_manifests_parse():
 
 def test_every_skill_has_name_and_description():
     skills = sorted((PLUGIN / "skills").glob("*/SKILL.md"))
-    assert {p.parent.name for p in skills} == {"setup-interview", "ledger", "fe-panel"}
+    assert {p.parent.name for p in skills} == {"setup-interview", "ledger", "fe-panel", "rd"}
     for path in skills:
         fields = _frontmatter(path)
         assert fields.get("name") == path.parent.name

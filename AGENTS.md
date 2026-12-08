@@ -37,7 +37,7 @@ A change that weakens any of these needs a new ADR that Gabriel accepts.
 uv sync                          # install
 uv run ruff check . && uv run ruff format --check .
 uv run pytest                    # never touches the network or a model
-uv run pytest -m needs_r         # golden tests; need Rscript and the R package fixest
+uv run pytest -m needs_r         # golden tests; need Rscript and the R packages fixest, rdrobust, rddensity
 ```
 
 Run ruff and pytest before you say a task is done.

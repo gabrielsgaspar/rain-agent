@@ -31,4 +31,4 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["needs_r: needs Rscript and the fixest package; skipped when absent"]
+markers = ["needs_r: needs Rscript and the R packages jsonlite, fixest, rdrobust and rddensity; skipped when absent"]

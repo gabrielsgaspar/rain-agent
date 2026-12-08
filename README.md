@@ -21,16 +21,17 @@ Rain is project-agnostic. You install it once and use it in any research reposit
 | Credibility modes enforced on the data: `rain split` (stratified, sealed by hash, ADR 0003), `register_first`, `look_logging` | Works; `--share auto` waits for the power gate (M4) |
 | Automatic post-hoc labels on specs, ideas and kill rules; `rain count` and "specification N of M" | Works |
 | `rain estimate`: fixed-effects regression in R (`fixest`) through a data view, with spec, read and run entries and kill rules applied by code | Works, with a golden test |
-| Claude Code plugin: setup interview, ledger and fixed-effects skills; a referee agent; a hook that blocks edits to ledger files | Works (backstop only, see ADR 0001) |
+| `rain estimate` with `estimator = "rd"`: sharp regression discontinuity in R (`rdrobust`), robust bias-corrected inference; density test (`rddensity`), covariate balance, near-cutoff counts and donut share as process diagnostics; half and double bandwidths and placebo cutoffs as hidden results | Works, with golden tests on synthetic data; no randomisation inference yet |
+| Claude Code plugin: setup interview, ledger, fixed-effects and regression discontinuity skills; a referee agent; a hook that blocks edits to ledger files | Works (backstop only, see ADR 0001) |
 | Power gate, DiD and event-study estimators, `trace`, novelty check, unattended runs, learner | Not yet (M4 to M9) |
 
 ## Install (about 2 minutes)
 
-You need Python 3.12 or newer, [uv](https://docs.astral.sh/uv/) and Git. For `rain estimate` you also need R 4.3 or newer with the packages `jsonlite` and `fixest`.
+You need Python 3.12 or newer, [uv](https://docs.astral.sh/uv/) and Git. For `rain estimate` you also need R 4.3 or newer with the packages `jsonlite`, `fixest`, `rdrobust` and `rddensity`. If one is missing, `rain estimate` prints the exact command to install it.
 
 ```bash
 uv tool install git+https://github.com/gabrielsgaspar/rain-agent.git
-Rscript -e 'install.packages(c("jsonlite", "fixest"))'   # only for rain estimate
+Rscript -e 'install.packages(c("jsonlite", "fixest", "rdrobust", "rddensity"), repos = "https://cloud.r-project.org")'   # only for rain estimate
 rain --version
 ```
 
@@ -51,7 +52,7 @@ Rain runs natively on Windows. It was run on Windows 11 with Windows PowerShell 
 3. Install the R packages (once). Use the full path if `Rscript` is not on your PATH:
 
    ```powershell
-   & "C:\Program Files\R\R-4.6.1\bin\Rscript.exe" -e "install.packages(c('jsonlite', 'fixest'))"
+   & "C:\Program Files\R\R-4.6.1\bin\Rscript.exe" -e "install.packages(c('jsonlite', 'fixest', 'rdrobust', 'rddensity'), repos = 'https://cloud.r-project.org')"
    ```
 
 **How Rain finds Rscript**, in this order:

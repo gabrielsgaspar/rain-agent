@@ -10,6 +10,12 @@ args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 3) {
   stop("usage: Rscript fe.R <spec.json> <data.csv> <results.json>")
 }
+needed <- c("jsonlite", "fixest")
+missing <- needed[!vapply(needed, requireNamespace, logical(1), quietly = TRUE)]
+if (length(missing) > 0) {
+  cat("RAIN_MISSING_R_PACKAGES:", paste(missing, collapse = ","), "\n", file = stderr())
+  quit(status = 3)
+}
 suppressPackageStartupMessages({
   library(jsonlite)
   library(fixest)
