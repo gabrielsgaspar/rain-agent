@@ -73,6 +73,7 @@ Follows ADR 0001 (a Python kernel that owns the loop and data access; R estimato
   gives everything. `r/` holds only a README until there is more than one estimator.
 - **`src/rain/synthetic.py`** holds the seeded data generators, so the golden tests and the
   quickstart (`rain example`) use the same code. `tests/synthetic/` was dropped.
-- **Hooks fail open in the alpha.** ADR 0001 asks for `"onFailure": "block"`; it is not set
-  yet, because I have not verified where Claude Code expects that field. `rain verify`
-  remains the check that matters.
+- **Hooks call `rain hook ...`, not a script.** `python3` often does not exist on Windows.
+  The ledger guard is `rain hook protect-ledger` (`src/rain/hooks.py`). It is set to
+  `"onFailure": "block"` (Claude Code 2.1.295 or later; field documented on the hook handler
+  in the hooks reference). If `rain` is not on PATH, edits are blocked until it is.

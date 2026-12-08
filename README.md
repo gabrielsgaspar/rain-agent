@@ -33,11 +33,40 @@ rain --version
 
 The repository is private for now, so the first command needs Git access to it.
 
-To use the Claude Code plugin, run `/plugin marketplace add gabrielsgaspar/rain-agent` inside Claude Code, then `/plugin install rain@rain`.
+### Windows (PowerShell)
+
+Rain runs natively on Windows. It was run on Windows 11 with Windows PowerShell 5.1, Git 2.55, uv 0.13 and R 4.6.1.
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), [Git for Windows](https://git-scm.com/download/win) and [R from CRAN](https://cran.r-project.org/bin/windows/base/) with the default settings. R does not need to be on your PATH.
+2. In a new PowerShell window, install Rain:
+
+   ```powershell
+   uv tool install git+https://github.com/gabrielsgaspar/rain-agent.git
+   rain --version
+   ```
+
+3. Install the R packages (once). Use the full path if `Rscript` is not on your PATH:
+
+   ```powershell
+   & "C:\Program Files\R\R-4.6.1\bin\Rscript.exe" -e "install.packages(c('jsonlite', 'fixest'))"
+   ```
+
+**How Rain finds Rscript**, in this order:
+
+1. The environment variable `RAIN_RSCRIPT`, if set. It must be the full path of `Rscript.exe`. If the file is not there, Rain stops and says so; it does not try the next place.
+2. `Rscript` on your PATH.
+3. On Windows, the newest `C:\Program Files\R\R-*\bin\Rscript.exe`.
+
+To pin one R version, set `RAIN_RSCRIPT` to its full path, for example `setx RAIN_RSCRIPT "C:\Program Files\R\R-4.6.1\bin\Rscript.exe"`, then open a new window.
+
+On this machine R was not on PATH, and `rain estimate` found it by rule 3. Not run here: the `git+https` install line (I installed from a local copy with `uv tool install --from <folder> rain-agent`), the uv, Git and R installers, and the `install.packages` line (jsonlite and fixest were already installed). Windows 10, PowerShell 7 and other R versions are untested.
+
+To use the Claude Code plugin (needs Claude Code 2.1.295 or later and `rain` on your PATH), run `/plugin marketplace add gabrielsgaspar/rain-agent` inside Claude Code, then `/plugin install rain@rain`.
 
 ## Quickstart (about 10 minutes)
 
 ```bash
+# PowerShell: the same commands work; use `mkdir my-study; cd my-study; git init`
 mkdir my-study && cd my-study && git init
 rain init --mode look_logging --name my-study
 rain status

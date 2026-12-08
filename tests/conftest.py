@@ -1,5 +1,6 @@
 """Shared fixtures. Tests never call the network or a model."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -37,6 +38,10 @@ def commit():
 def pytest_collection_modifyitems(config, items):
     if r_available():
         return
+    if os.environ.get("RAIN_REQUIRE_R"):  # CI sets this, so a missing R is a failure
+        raise pytest.UsageError(
+            "RAIN_REQUIRE_R is set, but Rscript with jsonlite and fixest is missing"
+        )
     skip = pytest.mark.skip(reason="needs Rscript with the R packages jsonlite and fixest")
     for item in items:
         if "needs_r" in item.keywords:
