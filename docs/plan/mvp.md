@@ -34,7 +34,7 @@ Effort is in part-time weeks of about 10 hours, assuming agents write most of th
 - **D1 starts here.**
 
 ### M3: data views, reads and credibility modes (1.5 weeks)
-- **Status (2026-12-08): built, in review** (branch `m3-data-views`). Split mode refuses `--share auto` until M4. Where the split assignment lives: ADR 0003 (proposed).
+- **Status (2026-12-08): built, in review** (branch `m3-data-views`). Split mode refuses `--share auto` until M4. Where the split assignment lives: ADR 0003 (accepted).
 - **Delivers:** split mode (stratified, sealed by hash), register-first and look-logging modes; data views; `read` entries; automatic post-hoc labels; specification counts.
 - **Accept when:** in split mode, no view in exploration ever holds a confirmation row; every outcome column served creates a `read` entry; a kill rule created after a read of the same outcome on overlapping rows is labelled post hoc by the kernel.
 - **Tests:** synthetic panel tests for each mode; a test that tries to read confirmation rows by every public function and expects refusal; a post-hoc labelling test with fixed timestamps.
