@@ -37,7 +37,8 @@ Check before you commit:
 
 - Rain's split mode is recorded, not enforced (M3). terrain's own `restrict()` still does
   the enforcement.
-- The 89 existing explore-run records, 42 ideas and 22 decisions are not in the ledger. An
-  importer would give the ledger the full history, which a workflow paper needs as its
-  denominator.
+- Terrain's history (ideas, status lines, decisions, explore runs, kill-rule verdicts, the
+  failure log) is imported by terrain's `scripts/rain_import.py` (research-terrain PR #1017).
+  Its first import predates the envelope's `origin` field, so it keeps the source path and
+  date in each body as `source_path` and `source_date`.
 - terrain's lead designs are RD; Rain's alpha estimator is fixed effects only.

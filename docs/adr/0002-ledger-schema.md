@@ -55,6 +55,7 @@ The ledger must also support three things neither repo had:
 - `actor.kind` is `human`, `agent` or `kernel`. A human decision records the person's words where they matter (terrain's delegation pattern).
 - `parent_id` gives lineage, as in Pi's session tree: a variant of a specification is a child of the specification it varies, so forks form a tree you can count.
 - `visibility` is `process` or `outcome`. Any entry or field that holds an estimate, a standard error, a p-value or a statement about which way a result went is `outcome`. The learner's view drops every `outcome` field (F2). The schema marks those fields, so this is not left to the writer.
+- `origin` (optional) marks an entry imported from a record that existed before the ledger: `{path, date, date_kind, sha256}`. `created_at` stays the time of writing; `origin.date` is the record's own date, as the record states it. `rain list` shows that date, marked `*`.
 
 ### 4. Entry types
 
@@ -62,14 +63,14 @@ v0 means the type ships in the MVP.
 
 | Type | v0 | What it records (main body fields) |
 | --- | --- | --- |
-| `idea` | yes | question; claim; prediction with sign; design family (DiD, FE, event study, RD, IV); credibility mode; `sesoi` (smallest effect size of interest) with its source; `kill_rules` (list of rules, below); datasets; closest papers (literature-check ids) |
+| `idea` | yes | question; claim; prediction with sign; design family (DiD, FE, event study, RD, IV); credibility mode; `sesoi` (smallest effect size of interest) with its source; `kill_rules` (list of rules, below); `kill_criteria_text` (prose criteria from an imported record; never applied by code); datasets; closest papers (literature-check ids) |
 | `status_change` | yes | target id; from; to (`proposed`, `exploring`, `promising`, `parked`, `dead`, `registered`, `confirmed`, `rejected`); reason; `triggered_by` (a rule id or a human) |
 | `spec` | yes | idea id; estimator; backend and version; skill version; outcome, treatment, controls, fixed effects, clustering; sample filters (only on fields declared predetermined); dataset ids and hashes; `label` (`exploratory`, `main`, `confirmatory`); `post_hoc` (set by the kernel, see 5); kill rules in force, each with the time it was set |
 | `read` | yes | dataset id and hash; columns read, each with its role (`outcome`, `treatment`, `covariate`, `id`, `other`) from the dataset registry; row scope (`exploration`, `confirmation`, `all`, `registered`); row count; purpose (`count`, `power`, `balance`, `estimate`, `export`); the spec or run it served. **Written only by the data-access layer.** |
-| `run` | yes | spec id; start and end; status (`ok`, `failed`, `killed`); seed; environment-lock hash; rows in, rows out and rows dropped by reason; diagnostics that do not use the outcome (`process`); estimates, standard errors and intervals (`outcome`); each kill rule as field, operator, value, observed value and met (yes or no); outputs with hashes; cost |
+| `run` | yes | spec id; `kind` (`estimate`, the default, or `data`); script path with its file hash, or with the commit it ran at; start and end; status (`ok`, `failed`, `killed`); seed; environment-lock hash; rows in, rows out and rows dropped by reason; diagnostics that do not use the outcome (`process`); estimates, standard errors and intervals (`outcome`); each kill rule as field, operator, value, observed value and met (yes or no); outputs with hashes; cost |
 | `data_source` | yes | dataset id; origin (URL or DOI); version or download date; content hash; licence; `use_restriction` (`public`, `licensed`, `restricted`; unclassified counts as restricted); allowed model destinations; column roles; known problems |
 | `data_issue` | yes | dataset id; what broke (truncation, wrong crosswalk, changed codes); how it was found; rows affected; fix or workaround |
-| `agent_failure` | yes | role; cause category (`plumbing`, `agent`, `spec`, `design`: terrain's four); what happened, in one line; how it was caught; whether it repeated (links to earlier entries with the same cause) |
+| `agent_failure` | yes | role (optional); cause category (`plumbing`, `agent`, `spec`, `design`: terrain's four); what happened, in one line; how it was caught; whether it repeated (links to earlier entries with the same cause) |
 | `decision` | yes | what was decided (registration, unblinding, marking a spec as main, a rule change, a delegation); by whom; quoted words; what it supersedes |
 | `literature_check` | yes | idea id; queries run and sources (OpenAlex, Semantic Scholar); retrieved works **with identifiers only** (DOI, OpenAlex id or Semantic Scholar id) and retrieval time; verdict per part of the idea (`explored`, `partly`, `new`); a rival-explanations list. A claim without an identifier cannot be stored. |
 | `artifact` | yes | a table, figure or single number used in the paper; file path and hash; the run ids that produced it; for a number, the key used in the paper |
@@ -110,6 +111,18 @@ v0 means the type ships in the MVP.
 - The `read` entry is the new idea, and the one most likely to be wrong in practice. It only covers data that goes through the kernel. Its coverage must be shown, not assumed (ADR 0001, Consequences).
 - Many small files. A project like terrain (about 180 run records, plus specs and reads) would have perhaps 1,000 to 3,000 entries; that is fine for Git. songs-scale collection records (2,725 so far) suggest data runs might need batching later.
 - Schema changes need a version bump and a migration that writes new entries rather than editing old ones.
+
+## Changes after acceptance
+
+**2026-12-08, from the research-terrain import** (research-terrain PR #1017). Every change is additive or loosens a requirement no floor rule rests on, so every existing entry stays valid: the schema stays `rain.ledger/1` and no migration is needed.
+
+1. Envelope: optional `origin`, so imported history keeps its own path and date outside the body.
+2. `agent_failure.role` is optional: terrain's failure log names a cause, not a role.
+3. `run.script` needs `path` and either `sha256` or `commit`: a past run is pinned by the commit it ran at, not by hashing today's file. `rain.log_run` takes `script_commit`, `ended_at` and `origin`; with `origin` it stamps no `ended_at` of its own.
+4. `run.kind`: `estimate` (default) or `data`, so acquire and build runs have a home.
+5. `idea.kill_criteria_text`: prose kill criteria, kept apart from `kill_rules`, which code applies.
+
+Not changed: `decision.by` stays required. Registering, unblinding and marking a spec as main need a named human (floor rule 2), and a decision with no decider cannot show that. An importer that cannot name one writes `unrecorded` and says so in its report.
 
 ## Open points for Gabriel
 

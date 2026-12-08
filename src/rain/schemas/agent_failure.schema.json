@@ -4,7 +4,6 @@
   "title": "Body of a 'agent_failure' entry (ADR 0002, section 4)",
   "type": "object",
   "required": [
-    "role",
     "cause",
     "what"
   ],

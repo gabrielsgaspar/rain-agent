@@ -26,11 +26,16 @@ def log(
     links: dict[str, Any] | None = None,
     parent_id: str | None = None,
     supersedes: list[str] | None = None,
+    origin: dict[str, str] | None = None,
     root: str | Path | None = None,
 ) -> str:
-    """Write any entry type. Returns the new entry's id."""
+    """Write any entry type. Returns the new entry's id.
+
+    ``origin`` marks an entry imported from an existing record: {path, date, date_kind,
+    sha256}, with ``date`` as the record states it.
+    """
     entry = _ledger(root).add(
-        entry_type, body, links=links, parent_id=parent_id, supersedes=supersedes
+        entry_type, body, links=links, parent_id=parent_id, supersedes=supersedes, origin=origin
     )
     return entry["id"]
 
@@ -69,7 +74,9 @@ def log_read(
 def log_run(
     *,
     script: str | Path | None = None,
+    script_commit: str | None = None,
     status: str = "ok",
+    kind: str | None = None,
     estimates: dict[str, dict[str, float | None]] | None = None,
     diagnostics: dict[str, Any] | None = None,
     rows: dict[str, Any] | None = None,
@@ -77,9 +84,11 @@ def log_run(
     outputs: list[str | Path] | None = None,
     seed: int | None = None,
     started_at: str | None = None,
+    ended_at: str | None = None,
     notes: str | None = None,
     links: dict[str, Any] | None = None,
     parent_id: str | None = None,
+    origin: dict[str, str] | None = None,
     root: str | Path | None = None,
 ) -> str:
     """Record a run that a script performed itself. Returns the entry id.
@@ -87,13 +96,22 @@ def log_run(
     ``estimates`` maps a term to {estimate, se, ci_low, ci_high, p_value}. ``diagnostics``
     must hold only checks that do not use the outcome (decision F2). ``rows`` is
     {in, out, dropped: {reason: count}}. ``kill_rules`` are evaluated rules as returned by
-    :func:`rain.rules.evaluate_all`.
+    :func:`rain.rules.evaluate_all`. ``kind`` is estimate (default) or data.
+
+    For a run recorded earlier (``origin`` given), nothing is stamped with today's date or
+    read from today's files: ``ended_at`` is left out unless passed, and ``script_commit``
+    records the script by the commit it ran at instead of hashing the file as it is now.
     """
     project = _ledger(root).root
-    body: dict[str, Any] = {"status": status, "kernel_mediated": False, "ended_at": now_utc()}
-    if script is not None:
+    body: dict[str, Any] = {"status": status, "kernel_mediated": False}
+    if ended_at is not None or origin is None:
+        body["ended_at"] = ended_at or now_utc()
+    if script is not None and script_commit is not None:
+        body["script"] = {"path": project_path(project / script, project), "commit": script_commit}
+    elif script is not None:
         body["script"] = {"path": project_path(script, project), "sha256": file_sha256(script)}
     optional = {
+        "kind": kind,
         "estimates": estimates,
         "diagnostics": diagnostics,
         "rows": rows,
@@ -107,4 +125,4 @@ def log_run(
         body["outputs"] = [
             {"path": project_path(p, project), "sha256": file_sha256(p)} for p in outputs
         ]
-    return log("run", body, links=links, parent_id=parent_id, root=root)
+    return log("run", body, links=links, parent_id=parent_id, origin=origin, root=root)

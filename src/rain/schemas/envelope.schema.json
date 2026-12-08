@@ -135,6 +135,30 @@
     "body_sha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "origin": {
+      "description": "Where an entry imported from an existing record came from. created_at is the import time; origin.date is the record's own date, as written there.",
+      "type": "object",
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "date_kind": {
+          "type": "string",
+          "description": "What the date is, e.g. 'front matter created' or 'git: first commit of the file'"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
     }
   }
 }
