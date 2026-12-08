@@ -27,6 +27,7 @@ ENTRY_TYPES = (
     "artifact",
     "skill_change",
     "registration",
+    "campaign",
 )
 
 

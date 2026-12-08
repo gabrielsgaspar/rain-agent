@@ -41,3 +41,4 @@ Decisions Gabriel made at each gate of the kickoff. Newest last. The working nam
 
 - **Order after M3:** power gate (M4), then a regression discontinuity estimator (moved ahead of DiD, because research-terrain's main designs are RD), then campaigns and ideas mode, then the confirmation run, then unattended runs with a chat channel, then literature, learner and cloud storage. Gabriel delegated these choices on 2026-12-08.
 - **Chat:** no Rain-built agent loop or Telegram gateway; reuse Hermes or a thin bot that only queues requests, once unattended runs exist. Anything sent over chat must respect the data registry.
+- **Campaigns and ideas mode (M6):** built on branch `campaigns-and-ideas` from the eight decisions Gabriel set in the task. The choices made inside them, with reasons, are in that pull request under "Decisions I made"; the schema changes are ADR 0002 items 20 to 26.

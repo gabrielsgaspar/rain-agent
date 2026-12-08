@@ -13,7 +13,7 @@ Rain is project-agnostic. You install it once and use it in any research reposit
 | Part | State |
 | --- | --- |
 | `rain init`: project set-up that never overwrites existing files | Works |
-| The ledger: one JSON file per entry, schemas for all 13 entry types, `log`, `list`, `show`, `verify` (against Git history), `index` | Works |
+| The ledger: one JSON file per entry, schemas for all 14 entry types, `log`, `list`, `show`, `verify` (against Git history), `index` | Works |
 | `rain.toml` with defaults and **the floor** (seven rules no setting can lower) | Works |
 | Python API for your own scripts: `rain.log_read`, `rain.log_run`, `rain.log` | Works |
 | Dataset registry from ledger entries: `rain data add` (file hash, column roles, predetermined columns), `rain data list` | Works |
@@ -22,10 +22,13 @@ Rain is project-agnostic. You install it once and use it in any research reposit
 | Automatic post-hoc labels on specs, ideas and kill rules; `rain count` and "specification N of M" | Works |
 | `rain estimate`: fixed-effects regression in R (`fixest`) through a data view, with spec, read and run entries and kill rules applied by code | Works, with a golden test |
 | `rain estimate` with `estimator = "rd"`: sharp regression discontinuity in R (`rdrobust`), robust bias-corrected inference; density test (`rddensity`), covariate balance, near-cutoff counts and donut share as process diagnostics; half and double bandwidths and placebo cutoffs as hidden results | Works, with golden tests on synthetic data; no randomisation inference yet |
-| Claude Code plugin: setup interview, ledger, fixed-effects, regression discontinuity and power-check skills; a referee agent; a hook that blocks edits to ledger files | Works (backstop only, see ADR 0001) |
+| Claude Code plugin: setup interview, ledger, fixed-effects, regression discontinuity, power-check, campaign and ideas skills; planner, explorer and referee agents; a hook that blocks edits to ledger files | Works (backstop only, see ADR 0001) |
 | Ideas: `rain idea add`, `list`, `show`, `status`. An idea moves to `exploring` only after a passed power check or a human override | Works |
 | Power gate: `rain power <spec.toml>`, the MDE from non-outcome inputs by closed form (difference in means, clustered, local-linear RD, a published SE) or by simulating the real estimator on the real design; SESOI with a source; MDE at most 0.8 x SESOI | Works, with golden tests (80% power over 1,000 draws on 3 designs) |
-| DiD and event-study estimators, `trace`, novelty check, unattended runs, learner | Not yet (`docs/plan/mvp.md`) |
+| Campaigns: `rain campaign draft` (any agent), `approve` (a person only; the file's SHA-256 is recorded and an edited file is refused), `run` (steps in order through `rain power` and `rain estimate`, kill rules by code, budget), `fork` (inside an approved envelope), `step-done` (data tasks), `close` (a report whose numbers come only from the ledger, with "next time" items) | Works, with unit tests and an end-to-end example (`examples/campaign-fe-rd/`) |
+| Ideas mode: `rain ideas digest` and `rain ideas propose` (at most five per campaign; each post hoc, linked to the campaign, with its variation, data and SESOI) | Works; the proposing is done by an agent with the `ideas` skill |
+| Autonomy dial: level 0 refuses `campaign run`; level 2 commits to an `explore/` branch; `--unattended` needs `unattended.enabled` and cannot add steps, rules or ideas | Works; the headless runtime adapter (M8) is not built |
+| DiD and event-study estimators, `trace`, novelty check, the runtime adapter for unattended runs, learner | Not yet (`docs/plan/mvp.md`) |
 
 ## Install (about 2 minutes)
 

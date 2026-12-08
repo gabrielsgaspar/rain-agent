@@ -115,6 +115,45 @@
         "null"
       ],
       "description": "Set by the kernel from read entries. Absent in entries written before M3."
+    },
+    "identification": {
+      "description": "Where the as-good-as-random variation comes from (source) and why it is as good as random (why). Required for ideas proposed by rain ideas propose.",
+      "type": "object",
+      "required": [
+        "source",
+        "why"
+      ],
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      }
+    },
+    "data_needed": {
+      "description": "The data the idea needs; registered is set by the kernel from the dataset registry.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "registered"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "proposed_from": {
+      "description": "The campaign slug a proposal came from (rain ideas propose).",
+      "type": "string"
     }
   }
 }

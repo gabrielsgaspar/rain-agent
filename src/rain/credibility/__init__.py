@@ -108,9 +108,11 @@ def _related(
     links: dict[str, Any] | None,
     supersedes: list[str] | None,
 ) -> Iterator[dict[str, Any]]:
-    """Earlier ideas and specs a kill rule may have been carried over from."""
+    """Earlier ideas, specs and approved campaigns a kill rule may have been carried over from."""
     ideas = linked(links, "idea")
     for e in entries:
+        if e["type"] == "campaign" and e["id"] in linked(links, "campaign"):
+            yield e
         if e["type"] not in ("idea", "spec"):
             continue
         same_idea = set(ideas) & {e["id"], *linked(e["links"], "idea")}
@@ -130,7 +132,10 @@ def _first_recorded(rule: dict[str, Any], related: list[dict[str, Any]]) -> str 
     """When the kernel first recorded this rule (same id, field, operator and value)."""
     key, times = _rule_key(rule), []
     for e in related:
-        for old in e["body"].get("kill_rules", []):
+        steps = e["body"].get("steps", [])  # a campaign holds its rules in its steps
+        for old in e["body"].get("kill_rules", []) + [
+            r for s in steps for r in s.get("kill_rules", [])
+        ]:
             if _rule_key(old) == key:
                 # A rule labelled by the kernel carries its first time; an older one, its entry's.
                 times.append(old["set_at"] if "post_hoc" in old else e["created_at"])

@@ -37,7 +37,8 @@
         "literature_check",
         "artifact",
         "skill_change",
-        "registration"
+        "registration",
+        "campaign"
       ]
     },
     "created_at": {

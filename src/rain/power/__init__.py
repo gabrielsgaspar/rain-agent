@@ -272,10 +272,19 @@ def _design_columns(method: str, spec: dict[str, Any], p: dict[str, Any]) -> lis
     return list(dict.fromkeys(c for c in cols if c))
 
 
-def run_power(spec_path: Path, root: Path | None = None) -> dict[str, Any]:
+def run_power(
+    spec_path: Path,
+    root: Path | None = None,
+    *,
+    links: dict[str, Any] | None = None,
+    campaign: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Run the power check of a spec file and record it. Returns the ``run`` entry.
 
-    The spec file is the one ``rain estimate`` takes, plus a ``[power]`` table.
+    The spec file is the one ``rain estimate`` takes, plus a ``[power]`` table. Its
+    ``[[kill_rules]]`` read the ``power`` object (``power.mde``, ``power.se``, ...) and are
+    gate rules: a power check reads no outcome contrast. ``links`` are added to the read and
+    run entries; ``campaign`` ({slug, step, fork}) marks the run as a campaign step.
     """
     from rain.backends import run_r
     from rain.config import load as load_config
@@ -304,7 +313,20 @@ def run_power(spec_path: Path, root: Path | None = None) -> dict[str, Any]:
         if idea is None:
             raise PowerError(f"there is no idea entry with id {spec['idea']}")
     sesoi = _sesoi(p, idea)
-    links: dict[str, Any] = {"idea": idea["id"]} if idea else {}
+    extra_rules = []
+    for rule in loaded["kill_rules"]:
+        if rule.get("reads_outcome"):
+            raise PowerError(
+                f"kill rule {rule.get('id')!r} says reads_outcome = true, but a power check "
+                "reads no outcome contrast: its rules are gate rules (reads_outcome = false)"
+            )
+        extra_rules.append({**rule, "reads_outcome": False})
+    if method == "simulation" and spec["estimator"] != "fe":
+        raise PowerError(
+            f"simulation runs the estimator's R rain_fit once per draw, and only fe defines it "
+            f"so far, not {spec['estimator']!r}. For rd use method rd_local_linear."
+        )
+    links: dict[str, Any] = ({"idea": idea["id"]} if idea else {}) | (links or {})
     alpha, target, margin = settings["alpha"], settings["target"], settings["margin"]
     z = z_multiplier(alpha, target)
     started = now_utc()
@@ -415,11 +437,10 @@ def run_power(spec_path: Path, root: Path | None = None) -> dict[str, Any]:
         "says": "The design cannot detect the smallest effect worth knowing, with the margin.",
         "reads_outcome": False,
     }
-    evaluated = evaluate_all([rule], {"power": {"mde": mde}})
-    status = verdict(evaluated)
+    gate = evaluate_all([rule], {"power": {"mde": mde}})
+    passed = verdict(gate) == "ok"
     body = {
         "kind": "power",
-        "status": status,
         "kernel_mediated": True,
         "started_at": started,
         "ended_at": now_utc(),
@@ -441,11 +462,15 @@ def run_power(spec_path: Path, root: Path | None = None) -> dict[str, Any]:
             "sesoi": sesoi,
             "margin": margin,
             "bar": bar,
-            "passed": status == "ok",
+            "passed": passed,
             **extra,
         },
-        "kill_rules": evaluated,
     }
+    # The step's own rules read the same power object; the gate (`passed`) is only the first.
+    evaluated = gate + evaluate_all(extra_rules, {"power": body["power"]})
+    body |= {"status": verdict(evaluated), "kill_rules": evaluated}
+    if campaign:
+        body["campaign"] = campaign
     if method == "simulation":
         body["seed"] = seed
     if reads:

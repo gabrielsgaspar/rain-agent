@@ -46,6 +46,13 @@ def log(
             "a power check is recorded only by rain power, which computes it; a run of kind "
             "power cannot be written by hand or by a script, because it can open the power gate."
         )
+    if entry_type == "campaign" or (
+        entry_type == "decision" and str(body.get("kind", "")).startswith("campaign-")
+    ):
+        raise ValueError(
+            "campaign records are written only by the rain campaign commands (approve, run, "
+            "step-done, close), which check the file, the budget and the gates"
+        )
     entry = _ledger(root).add(
         entry_type, body, links=links, parent_id=parent_id, supersedes=supersedes, origin=origin
     )

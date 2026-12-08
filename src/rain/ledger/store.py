@@ -111,7 +111,7 @@ class Ledger:
         """
         created_at = now_utc()
         actor = kwargs.pop("actor", None) or detect_actor()
-        if entry_type in ("status_change", "decision"):
+        if entry_type in ("status_change", "decision", "campaign", "idea"):
             self._check_gates(entry_type, body, actor)
         if entry_type in ("spec", "idea"):
             from rain.credibility import label_post_hoc
@@ -138,6 +138,17 @@ class Ledger:
         """
         from rain.power import OVERRIDE, PowerError, gate_problem
 
+        if entry_type == "campaign" and actor["kind"] != "human":
+            raise LedgerError(
+                f"approving a campaign needs a human; this writer's kind is {actor['kind']}. "
+                "Ask the researcher to run rain campaign approve."
+            )
+        bound = os.environ.get("RAIN_UNATTENDED")
+        if entry_type == "idea" and bound:
+            raise LedgerError(
+                f"this is an unattended run of campaign {bound!r}: it cannot add ideas "
+                "(floor rule 5)"
+            )
         if entry_type == "decision" and body.get("kind") == OVERRIDE and actor["kind"] != "human":
             raise PowerError(
                 f"a power_override decision needs a human; this writer's kind is "

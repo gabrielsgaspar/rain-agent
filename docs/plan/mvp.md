@@ -49,13 +49,15 @@ Effort is in part-time weeks of about 10 hours, assuming agents write most of th
 
 ### M5: regression discontinuity estimator (moved ahead of DiD at Gate 5)
 - **Why here:** research-terrain's main designs are RD, and terrain is the dogfood project.
-- **Delivers:** a local-linear RD estimator in the R backend, through `rain estimate`, with its skill and a golden test on synthetic data with a known jump. It defines `rain_fit`, so `rain power` simulates it with no extra code.
+- **Delivers:** a local-linear RD estimator in the R backend, through `rain estimate`, with its skill and a golden test on synthetic data with a known jump. (Planned: it defines `rain_fit`, so `rain power` simulates it. Not yet: `rd.R` has no `rain_fit`, so `rain power` refuses `simulation` for rd and points to `rd_local_linear`.)
 - **Accept when:** it recovers a known jump on synthetic data for 5 seeds; every run writes `spec`, `read` and `run` entries.
 - **D2 starts here.**
 
 ### M6: campaigns and ideas mode
-- **Delivers:** a small campaign state machine re-derived from terrain's rules (Phase 1, D3: kill rules, stop causes, circuit breaker, limits), working on the idea entries M4 introduced; idea pages generated from entries (J1).
-- **Accept when:** to be set at the gate that starts it.
+- **Status (2026-12-08): built** on branch `campaigns-and-ideas` (open pull request; it also carries M4). Idea pages generated from entries (J1) are not done; they move to M12 with the other generated pages.
+- **Delivers:** `campaigns/<slug>.toml` from a template Rain ships; `rain campaign draft` (any agent), `approve` (a human only; the file's SHA-256 is recorded and a changed file is refused), `run` (steps in order through `rain power` and `rain estimate`, kill rules by code, stop at the first met or unreadable rule, a failed or refused step, or the budget), `fork` (inside the envelope, counted against the budget), `step-done` (data tasks are listed, never run), `close` (a report in a fixed shape whose numbers come only from ledger entries, unexplained differences never averaged, and a `campaign-close` decision with "next time" items); `rain ideas digest` and `rain ideas propose` (at most five proposals per campaign, each post hoc, linked to the campaign, with variation source and reason, data, and SESOI with a source); the autonomy dial (level 0 refuses `run`, level 2 allows `--commit` on an `explore/` branch, `--unattended` needs the setting and an unchanged approved file); the planner and explorer agents and the campaign and ideas skills. The circuit breaker is the stop rule: any stop but plumbing ends the run for good.
+- **Accept when:** an agent cannot approve; an edited approved file is refused at run time; a run stops at a met rule, at an unreadable rule and at each budget limit, and records why; a fork outside the envelope is refused; level 0 refuses to run; `--unattended` refuses without the setting and refuses an added step; a data task blocks the run until marked done; close-out numbers match the ledger; proposals are post hoc, linked, capped at five and refused when a required field is missing.
+- **Tests:** `tests/unit/test_campaigns.py` (fake backend, no R); `tests/integration/test_campaign_example.py` runs `examples/campaign-fe-rd/` with R on the synthetic FE panel and RD sample.
 
 ### M7: confirmation run
 - **Delivers:** the registration entry, the run on the sealed confirmation part behind a human gate, the shuffled run, and the unblinding decision. ADR 0003's open question 1 (sealing the confirmation rows) is decided here.

@@ -473,6 +473,106 @@ def cmd_hook(args: argparse.Namespace) -> int:
     return 0
 
 
+def _set(pairs: list[str]) -> dict[str, Any]:
+    """--set field=value: the value as a TOML literal (0.2, true, ["x1"]), else as text."""
+    import tomllib
+
+    out: dict[str, Any] = {}
+    for pair in pairs:
+        field, _, value = pair.partition("=")
+        if not field or not value:
+            raise SystemExit(f"--set takes field=value, not {pair!r}")
+        try:
+            out[field] = tomllib.loads(f"v = {value}")["v"]
+        except tomllib.TOMLDecodeError:
+            out[field] = value
+    return out
+
+
+def _root(args: argparse.Namespace) -> Path | None:
+    return Path(args.root) if args.root else None
+
+
+def cmd_campaign_draft(args: argparse.Namespace) -> int:
+    from rain.campaigns import draft
+
+    path = draft(args.idea, args.slug, _root(args))
+    print(f"Drafted {path}. Edit it, then a person approves it: rain campaign approve {path}")
+    return 0
+
+
+def cmd_campaign_approve(args: argparse.Namespace) -> int:
+    from rain.campaigns import approve
+
+    entry = approve(Path(args.file), args.by, args.words, _root(args))
+    b = entry["body"]
+    print(
+        f"Approved campaign {b['slug']}: entry {entry['id']}, SHA-256 {b['file']['sha256'][:12]}, "
+        f"{len(b['steps'])} step(s), by {b['approved_by']}."
+    )
+    print(f"Next: rain campaign run {b['slug']}")
+    return 0
+
+
+def cmd_campaign_run(args: argparse.Namespace) -> int:
+    from rain.campaigns import commit, exploration_branch, run
+    from rain.ledger.store import Ledger
+
+    ledger = Ledger.find(_root(args))
+    if args.commit:
+        exploration_branch(ledger.root)  # refuse before anything runs
+    before = set(ledger.files())
+    state = run(args.slug, ledger.root, unattended=args.unattended)
+    if args.commit:
+        new = sorted(set(ledger.files()) - before)
+        outputs = ledger.root / "outputs" / "rain"
+        if new:
+            branch = commit(ledger.root, [*new, outputs], f"rain campaign run {args.slug}: {state}")
+            print(f"Committed {len(new)} ledger entries and the outputs to {branch}.")
+    return {"complete": 0, "waiting": 3}.get(state, 2)
+
+
+def cmd_campaign_fork(args: argparse.Namespace) -> int:
+    from rain.campaigns import fork
+
+    run = fork(args.slug, args.step, _set(args.set), _root(args))
+    print(f"Fork of {args.step}: {run['body']['status']}, run {run['id']}.")
+    return 0 if run["body"]["status"] == "ok" else 2
+
+
+def cmd_campaign_step_done(args: argparse.Namespace) -> int:
+    from rain.campaigns import step_done
+
+    entry = step_done(args.slug, args.step, args.note, _root(args))
+    print(f"Step {args.step} done (decision {entry['id']}). Next: rain campaign run {args.slug}")
+    return 0
+
+
+def cmd_campaign_close(args: argparse.Namespace) -> int:
+    from rain.campaigns.closeout import close
+
+    path, entry = close(args.slug, args.next_time, args.decision, args.meaning, _root(args))
+    print(f"Report: {path}. Close decision {entry['id']} ({entry['body']['details']['outcome']}).")
+    print(f"Next: the referee reviews the report, then rain ideas digest {args.slug}")
+    return 0
+
+
+def cmd_ideas_digest(args: argparse.Namespace) -> int:
+    from rain.ideas import digest
+
+    print(digest(args.slug, _root(args)))
+    return 0
+
+
+def cmd_ideas_propose(args: argparse.Namespace) -> int:
+    from rain.ideas import propose
+
+    for e in propose(args.from_, Path(args.file), _root(args)):
+        print(f"Idea {e['id']} (proposed, post hoc): {e['body']['question']}")
+    print("Each needs a power check before it may explore: rain power <spec.toml>")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="rain",
@@ -617,6 +717,55 @@ def build_parser() -> argparse.ArgumentParser:
     )
     q.add_argument("--reason", required=True)
     q.set_defaults(func=cmd_idea_status)
+
+    p = sub.add_parser("campaign", help="campaigns: an approved plan of steps for one idea")
+    camp_sub = p.add_subparsers(dest="campaign_command", required=True)
+    q = camp_sub.add_parser("draft", help="write campaigns/<slug>.toml from the template")
+    q.add_argument("idea", help="the idea's ledger id")
+    q.add_argument("--slug", help="file name (default: from the idea's question)")
+    q.set_defaults(func=cmd_campaign_draft)
+    q = camp_sub.add_parser("approve", help="a person approves a campaign file (human gate)")
+    q.add_argument("file")
+    q.add_argument("--by", help="who approves (default: RAIN_ACTOR_NAME)")
+    q.add_argument("--words", help="the approver's own words, if any")
+    q.set_defaults(func=cmd_campaign_approve)
+    q = camp_sub.add_parser("run", help="run an approved campaign's steps in order")
+    q.add_argument("slug")
+    q.add_argument(
+        "--unattended", action="store_true", help="needs unattended.enabled in rain.toml"
+    )
+    q.add_argument(
+        "--commit", action="store_true", help="autonomy level 2: commit to an explore/ branch"
+    )
+    q.set_defaults(func=cmd_campaign_run)
+    q = camp_sub.add_parser("fork", help="run a variant of a step inside the fork envelope")
+    q.add_argument("slug")
+    q.add_argument("step")
+    q.add_argument("--set", action="append", default=[], help="field=value, repeatable")
+    q.set_defaults(func=cmd_campaign_fork)
+    q = camp_sub.add_parser("step-done", help="mark a data task done so the run can go on")
+    q.add_argument("slug")
+    q.add_argument("step")
+    q.add_argument("--note", required=True, help="what was done and where it is")
+    q.set_defaults(func=cmd_campaign_step_done)
+    q = camp_sub.add_parser("close", help="write the close-out report and record the close")
+    q.add_argument("slug")
+    q.add_argument(
+        "--next-time", action="append", default=[], help="what the next campaign must try or avoid"
+    )
+    q.add_argument("--decision", action="append", default=[], help="a decision for the researcher")
+    q.add_argument("--meaning", help="what the results mean, in words")
+    q.set_defaults(func=cmd_campaign_close)
+
+    p = sub.add_parser("ideas", help="ideas mode: propose follow-up ideas from a campaign")
+    ideas_sub = p.add_subparsers(dest="ideas_command", required=True)
+    q = ideas_sub.add_parser("digest", help="what a closed campaign found, for proposals")
+    q.add_argument("slug")
+    q.set_defaults(func=cmd_ideas_digest)
+    q = ideas_sub.add_parser("propose", help="record up to 5 proposals as post-hoc ideas")
+    q.add_argument("--from", dest="from_", required=True, help="the closed campaign's slug")
+    q.add_argument("--file", required=True, help="TOML file with [[proposals]] tables")
+    q.set_defaults(func=cmd_ideas_propose)
 
     p = sub.add_parser("hook", help="commands that Claude Code hooks call (plugin/hooks)")
     p.add_argument("hook", choices=["protect-ledger", "session-start"])

@@ -216,6 +216,27 @@
           ]
         }
       }
+    },
+    "campaign": {
+      "description": "Set by rain campaign run and fork: which campaign step (or fork of a step) this run is.",
+      "type": "object",
+      "required": [
+        "slug",
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "step": {
+          "type": "string"
+        },
+        "fork": {
+          "type": "object",
+          "description": "The spec fields this fork changed, with their new values."
+        }
+      }
     }
   }
 }

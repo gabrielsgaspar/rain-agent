@@ -147,8 +147,18 @@ Not changed: `decision.by` stays required. Registering, unblinding and marking a
 
 **2026-12-08, from the regression discontinuity estimator (`rd-estimator`).** Additive; the schema stays `rain.ledger/1` and no migration is needed.
 
-13. `spec` gains optional `running_variable`, `cutoff`, `bandwidth`, `donut`, `placebo_cutoffs` and `predetermined`, written for `estimator = "rd"`. RD covariates are stored in `controls`.
-14. The backend results schema (`rain.results/1`) allows `estimates.robustness`, an object of checks that use the outcome and are not a term. The run entry's `estimates` stays `outcome`, so robustness is hidden from the learner with it; RD diagnostics stay `process` and never use the outcome.
+18. `spec` gains optional `running_variable`, `cutoff`, `bandwidth`, `donut`, `placebo_cutoffs` and `predetermined`, written for `estimator = "rd"`. RD covariates are stored in `controls`.
+19. The backend results schema (`rain.results/1`) allows `estimates.robustness`, an object of checks that use the outcome and are not a term. The run entry's `estimates` stays `outcome`, so robustness is hidden from the learner with it; RD diagnostics stay `process` and never use the outcome.
+
+**2026-12-08, from campaigns and ideas mode (`campaigns-and-ideas`).** Additive; the schema stays `rain.ledger/1` and no migration is needed. (Items 18 and 19 were numbered 13 and 14 when the M4 and RD branches merged; only the numbers changed.)
+
+20. New entry type `campaign`, written by `rain campaign approve` when a person approves `campaigns/<slug>.toml`: the slug, the file's path and SHA-256, the idea id, the steps (each a power check, an estimate spec or a data task in words, with its kill rules), the budget (`max_steps`, `max_specs`, `max_forks_per_step`, `max_hours`), the fork envelope, and who approved it. `Ledger.add` refuses one whose writer is not a human (every route), and `rain log` and `rain.log` refuse the type outright. A changed file needs a new approval: a new `campaign` entry that supersedes the old one and starts the campaign afresh.
+21. Spec, read and run entries written by a campaign carry `links.campaign`, the campaign entry's id. A run also gets `campaign` in its body: `{slug, step, fork}`, where `fork` holds the spec fields a fork changed. A forked spec's `parent_id` is the spec of the step it varies.
+22. A kill rule's `set_at` also looks at the linked campaign entry: a rule first recorded in an approved campaign keeps the approval time, so the post-hoc label compares it with reads made before the approval.
+23. `decision` kinds `campaign-stop` (written by the kernel: `details` holds the step, the cause, one of plumbing, agent, spec, design, whether the stop is final, and the rule ids, never their observed values), `campaign-step-done` (a data task done, with the note in `words`) and `campaign-close`. `rain log` and `rain.log` refuse any decision kind starting with `campaign-`.
+24. `decision.next_time` (a list of text), written with kind `campaign-close`. It is marked `outcome`: the items are free text and may describe results, so the learner never sees them. The close's `details` hold the report's path and SHA-256, the outcome (`complete`, `stopped`, `incomplete`), each step's status, the decisions for the researcher, the `dataset/outcome` pairs and the stop counts by cause.
+25. `idea` gains optional `identification` (`source`, `why`), `data_needed` (`name`, `registered`, the latter set by the kernel) and `proposed_from` (a campaign slug). `rain ideas propose` writes all three, with `post_hoc: true`, `parent_id` the campaign entry and `links.campaign`. While `RAIN_UNATTENDED` is set, `Ledger.add` refuses any `idea` (floor rule 5).
+26. `rain power` now applies a spec file's `[[kill_rules]]` to the `power` object (they must have `reads_outcome = false`). `power.passed` stays the gate alone; the run's `status` reflects every rule.
 
 ## Open points for Gabriel
 

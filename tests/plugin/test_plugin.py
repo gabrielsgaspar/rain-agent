@@ -32,12 +32,23 @@ def test_manifests_parse():
 
 def test_every_skill_has_name_and_description():
     skills = sorted((PLUGIN / "skills").glob("*/SKILL.md"))
-    names = {"setup-interview", "ledger", "fe-panel", "rd", "power-check"}
+    names = {"setup-interview", "ledger", "fe-panel", "rd", "power-check", "campaign", "ideas"}
     assert {p.parent.name for p in skills} == names
     for path in skills:
         fields = _frontmatter(path)
         assert fields.get("name") == path.parent.name
         assert len(fields.get("description", "")) > 40
+
+
+def test_every_agent_has_name_and_description():
+    agents = sorted((PLUGIN / "agents").glob("*.md"))
+    assert {p.stem for p in agents} == {"referee", "planner", "explorer"}
+    for path in agents:
+        fields = _frontmatter(path)
+        assert fields.get("name") == path.stem
+        assert len(fields.get("description", "")) > 40
+    planner = (PLUGIN / "agents" / "planner.md").read_text("utf-8")
+    assert "never approve" in planner.lower()
 
 
 def _hook(path: str) -> int:

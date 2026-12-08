@@ -60,6 +60,11 @@ def load_spec(path: Path) -> dict[str, Any]:
         raw = tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as error:
         raise SpecError(f"{path} is not valid TOML: {error}") from error
+    return check_spec(raw, path)
+
+
+def check_spec(raw: dict[str, Any], path: Path | str) -> dict[str, Any]:
+    """Check a parsed spec file and fill in its defaults (``load_spec`` without the file)."""
     spec = raw.get("spec")
     data = raw.get("data")
     if not isinstance(spec, dict) or not isinstance(data, dict):
@@ -164,7 +169,18 @@ def _columns(spec: dict[str, Any]) -> list[tuple[str, str]]:
     return pairs + ([("cluster", spec["cluster"])] if spec.get("cluster") else [])
 
 
-def run_spec(spec_path: Path, root: Path | None = None) -> EstimateResult:
+def run_spec(
+    spec_path: Path,
+    root: Path | None = None,
+    *,
+    links: dict[str, Any] | None = None,
+    campaign: dict[str, Any] | None = None,
+    parent_id: str | None = None,
+) -> EstimateResult:
+    """Run one spec file and record it. ``links`` are added to the spec, read and run
+    entries; ``campaign`` ({slug, step, fork}) marks the run as a campaign step; ``parent_id``
+    makes the spec a variant (a fork) of an earlier spec."""
+    extra_links = links or {}
     ledger = Ledger.find(root or spec_path.parent)
     config = load_config(ledger.root)
     loaded = load_spec(spec_path)
@@ -182,7 +198,7 @@ def run_spec(spec_path: Path, root: Path | None = None) -> EstimateResult:
         )
     pairs = _columns(spec)
     needed = list(dict.fromkeys(column for _, column in pairs))
-    links = {"idea": spec["idea"]} if spec.get("idea") else None
+    links = ({"idea": spec["idea"]} if spec.get("idea") else {}) | extra_links or None
     entries = list(ledger.entries())
     # A column the dataset lacks is a failed run, recorded below; the gates in plan_view
     # (split, registration) still refuse before anything is written.
@@ -217,7 +233,7 @@ def run_spec(spec_path: Path, root: Path | None = None) -> EstimateResult:
     if spec["estimator"] == "rd":
         body["running_variable"] = spec["running_variable"]
         body.update({key: spec[key] for key in RD_DEFAULTS if key != "covariates"})
-    spec_entry = ledger.add("spec", body, links=links)
+    spec_entry = ledger.add("spec", body, links=links, parent_id=parent_id)
     stamped_rules = spec_entry["body"]["kill_rules"]
 
     started = now_utc()
@@ -258,6 +274,8 @@ def run_spec(spec_path: Path, root: Path | None = None) -> EstimateResult:
         "started_at": started,
         "ended_at": now_utc(),
     }
+    if campaign:
+        body["campaign"] = campaign
     if results is not None:
         out_dir = ledger.root / "outputs" / "rain" / "runs" / spec_entry["id"]
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -292,7 +310,9 @@ def run_spec(spec_path: Path, root: Path | None = None) -> EstimateResult:
     run_entry = ledger.add(
         "run",
         body,
-        links={"spec": spec_entry["id"]} | ({"read": read_entry["id"]} if read_entry else {}),
+        links={"spec": spec_entry["id"]}
+        | ({"read": read_entry["id"]} if read_entry else {})
+        | extra_links,
         parent_id=spec_entry["id"],
     )
     return EstimateResult(
