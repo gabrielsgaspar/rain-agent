@@ -76,9 +76,12 @@ def pytest_collection_modifyitems(config, items):
         return
     if os.environ.get("RAIN_REQUIRE_R"):  # CI sets this, so a missing R is a failure
         raise pytest.UsageError(
-            "RAIN_REQUIRE_R is set, but Rscript with jsonlite and fixest is missing"
+            "RAIN_REQUIRE_R is set, but Rscript or one of the R packages jsonlite, fixest, "
+            "rdrobust, rddensity is missing"
         )
-    skip = pytest.mark.skip(reason="needs Rscript with the R packages jsonlite and fixest")
+    skip = pytest.mark.skip(
+        reason="needs Rscript with the R packages jsonlite, fixest, rdrobust and rddensity"
+    )
     for item in items:
         if "needs_r" in item.keywords:
             item.add_marker(skip)

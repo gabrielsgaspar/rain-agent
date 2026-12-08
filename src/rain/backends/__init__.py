@@ -17,7 +17,8 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-R_SCRIPTS = {"fe": "fe.R"}
+R_SCRIPTS = {"fe": "fe.R", "rd": "rd.R"}
+ALL_R_PACKAGES = ("jsonlite", "fixest", "rdrobust", "rddensity")
 
 
 class BackendError(RuntimeError):
@@ -54,12 +55,13 @@ def rscript() -> str:
             + (r", and not in C:\Program Files\R\R-*\bin" if sys.platform == "win32" else "")
             + ". Install R 4.3 or newer, then either add its bin folder to PATH or set "
             "RAIN_RSCRIPT to the full path of Rscript. Then install the R packages: "
-            "Rscript -e \"install.packages(c('jsonlite', 'fixest'))\""
+            "Rscript -e \"install.packages(c('jsonlite', 'fixest', 'rdrobust', 'rddensity'), "
+            "repos = 'https://cloud.r-project.org')\""
         )
     return found
 
 
-def r_available(packages: tuple[str, ...] = ("jsonlite", "fixest")) -> bool:
+def r_available(packages: tuple[str, ...] = ALL_R_PACKAGES) -> bool:
     """True if Rscript exists and every package in ``packages`` loads."""
     try:
         script = rscript()
@@ -69,6 +71,26 @@ def r_available(packages: tuple[str, ...] = ("jsonlite", "fixest")) -> bool:
     check = f"quit(status = !all(sapply(c({names}), requireNamespace, quietly = TRUE)))"
     result = subprocess.run([script, "-e", check], capture_output=True, text=True)
     return result.returncode == 0
+
+
+def install_help(packages: list[str] | tuple[str, ...], script: str = "Rscript") -> str:
+    """Exactly how to install R packages, on Windows, macOS and Linux."""
+    names = ", ".join(f"'{p}'" for p in packages)
+    command = (
+        f'"{script}" -e "lib <- Sys.getenv(\'R_LIBS_USER\'); dir.create(lib, recursive = TRUE, '
+        f"showWarnings = FALSE); install.packages(c({names}), lib = lib, "
+        "repos = 'https://cloud.r-project.org')\""
+    )
+    return (
+        f"the R packages {', '.join(packages)} are missing. Install them with this one command "
+        "(the same on Windows, macOS and Linux; it installs into your own R library; in "
+        "PowerShell, put & and a space before it):\n"
+        f"  {command}\n"
+        "Windows and macOS (R from cloud.r-project.org): nothing else is needed. "
+        "Linux: R builds packages from source, so install a compiler first: "
+        "sudo apt-get install -y r-base-dev (Debian, Ubuntu) or sudo dnf install -y R-devel "
+        "(Fedora). Then run rain estimate again."
+    )
 
 
 def run_r(estimator: str, spec: dict[str, Any], data_path: Path, timeout_s: int = 3600) -> dict:
@@ -96,6 +118,9 @@ def run_r(estimator: str, spec: dict[str, Any], data_path: Path, timeout_s: int 
             text=True,
             timeout=timeout_s,
         )
+        missing = re.search(r"RAIN_MISSING_R_PACKAGES: (\S+)", done.stderr or "")
+        if missing:
+            raise BackendError(install_help(missing.group(1).split(","), rscript()))
         if done.returncode != 0 or not out_path.exists():
             last = (done.stderr or done.stdout).strip().splitlines()[-5:]
             raise BackendError("R backend failed: " + " | ".join(last))

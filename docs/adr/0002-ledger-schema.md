@@ -137,6 +137,11 @@ v0 means the type ships in the MVP.
 
 Not changed: `decision.by` stays required. Registering, unblinding and marking a spec as main need a named human (floor rule 2), and a decision with no decider cannot show that. An importer that cannot name one writes `unrecorded` and says so in its report.
 
+**2026-12-08, from the regression discontinuity estimator (`rd-estimator`).** Additive; the schema stays `rain.ledger/1` and no migration is needed.
+
+13. `spec` gains optional `running_variable`, `cutoff`, `bandwidth`, `donut`, `placebo_cutoffs` and `predetermined`, written for `estimator = "rd"`. RD covariates are stored in `controls`.
+14. The backend results schema (`rain.results/1`) allows `estimates.robustness`, an object of checks that use the outcome and are not a term. The run entry's `estimates` stays `outcome`, so robustness is hidden from the learner with it; RD diagnostics stay `process` and never use the outcome.
+
 ## Open points for Gabriel
 
 1. Should `idea` entries replace idea Markdown files, or should the Markdown stay as the human-facing page, generated from entries? I recommend generated pages: one source of truth.

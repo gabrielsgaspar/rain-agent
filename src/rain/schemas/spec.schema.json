@@ -144,6 +144,42 @@
         "registered"
       ],
       "description": "The rows the spec runs on. Absent in specs before M3, which ran on all rows."
+    },
+    "running_variable": {
+      "type": "string",
+      "description": "rd: the column whose cutoff assigns treatment"
+    },
+    "cutoff": {
+      "type": "number",
+      "description": "rd"
+    },
+    "bandwidth": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "rd: a fixed bandwidth; null means MSE-optimal (mserd)"
+    },
+    "donut": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "rd: rows with |running - cutoff| below this are dropped"
+    },
+    "placebo_cutoffs": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "rd"
+    },
+    "predetermined": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "rd: columns tested for balance at the cutoff"
     }
   }
 }
