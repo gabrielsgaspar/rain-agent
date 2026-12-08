@@ -39,7 +39,7 @@ def test_every_skill_has_name_and_description():
 def _hook(path: str) -> int:
     payload = json.dumps({"tool_input": {"file_path": path}})
     done = subprocess.run(
-        [sys.executable, str(PLUGIN / "hooks" / "protect_ledger.py")],
+        [sys.executable, "-m", "rain.cli.main", "hook", "protect-ledger"],
         input=payload,
         text=True,
         capture_output=True,
@@ -49,5 +49,37 @@ def _hook(path: str) -> int:
 
 def test_hook_blocks_ledger_edits_and_allows_others():
     assert _hook("/home/me/study/ledger/entries/2026/12/X.json") == 2
-    assert _hook("C:\\study\\ledger\\entries\\2026\\12\\X.json") == 2
+    assert _hook(r"C:\study\ledger\entries\2026\12\X.json") == 2
+    assert _hook("ledger/entries/2026/12/X.json") == 2
     assert _hook("/home/me/study/analysis/model.py") == 0
+
+
+def test_hook_allows_a_payload_it_cannot_read():
+    done = subprocess.run(
+        [sys.executable, "-m", "rain.cli.main", "hook", "protect-ledger"],
+        input="not json",
+        text=True,
+        capture_output=True,
+    )
+    assert done.returncode == 0
+
+
+def test_hooks_json_calls_rain_not_python_and_blocks_on_failure():
+    text = (PLUGIN / "hooks" / "hooks.json").read_text("utf-8")
+    assert "python" not in text and "/dev/null" not in text
+    hooks = json.loads(text)["hooks"]
+    guard = hooks["PreToolUse"][0]["hooks"][0]
+    assert guard["command"] == "rain hook protect-ledger"
+    assert guard["onFailure"] == "block"  # needs Claude Code 2.1.295 or later
+
+
+def test_hook_reads_a_payload_with_a_utf8_bom():
+    """Windows PowerShell 5.1 prepends a BOM to piped text; the hook must still block."""
+    body = json.dumps({"tool_input": {"file_path": "ledger/entries/x.json"}})
+    payload = body.encode("utf-8-sig")
+    done = subprocess.run(
+        [sys.executable, "-m", "rain.cli.main", "hook", "protect-ledger"],
+        input=payload,
+        capture_output=True,
+    )
+    assert done.returncode == 2

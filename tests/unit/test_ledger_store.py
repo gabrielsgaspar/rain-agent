@@ -1,9 +1,13 @@
+import errno
 import json
+import os
 
 import pytest
 
+import rain
 from rain.ledger import Ledger, LedgerError
 from rain.ledger.envelope import body_sha256, make_entry
+from rain.ledger.store import project_path
 
 
 def test_write_and_read_back(project):
@@ -74,3 +78,48 @@ def test_literature_works_need_identifiers(project):
             "works": [{"identifier": "doi:10.1086/688443", "retrieved_at": "2026-12-08"}],
         },
     )
+
+
+def test_without_hard_links_entries_are_still_written_and_never_overwritten(project, monkeypatch):
+    """exFAT and some network drives have no os.link: fall back to exclusive creation."""
+
+    def no_link(src, dst, **kwargs):
+        raise OSError(errno.EPERM, "hard links are not supported here")
+
+    monkeypatch.setattr(os, "link", no_link)
+    ledger = Ledger(project)
+    entry = ledger.add("decision", {"what": "no links", "by": "pytest"})
+    path = ledger.path_for(entry)
+    assert ledger.get(entry["id"]) == entry
+    before = path.read_bytes()
+    with pytest.raises(LedgerError, match="refusing to overwrite"):
+        ledger.write(entry)
+    assert path.read_bytes() == before
+    assert not list(path.parent.glob(".tmp-*"))
+
+
+def test_entries_are_written_with_lf_on_every_system(project):
+    ledger = Ledger(project)
+    entry = ledger.add("decision", {"what": "line endings", "by": "pytest"})
+    assert b"\r" not in ledger.path_for(entry).read_bytes()
+
+
+def test_project_path_is_relative_with_forward_slashes(project):
+    inside = project / "outputs" / "rain" / "runs" / "x" / "results.json"
+    assert project_path(inside, project) == "outputs/rain/runs/x/results.json"
+    outside = project.parent / "elsewhere.py"
+    assert "\\" not in project_path(outside, project)
+    assert project_path(outside, project).endswith("/elsewhere.py")
+
+
+def test_log_run_stores_project_relative_paths(project):
+    script = project / "analysis" / "model.py"
+    script.parent.mkdir()
+    script.write_text("print(1)\n", encoding="utf-8")
+    out = project / "outputs" / "table.csv"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text("a\n", encoding="utf-8")
+    entry_id = rain.log_run(script=script, outputs=[out], root=project)
+    body = Ledger(project).get(entry_id)["body"]
+    assert body["script"]["path"] == "analysis/model.py"
+    assert [o["path"] for o in body["outputs"]] == ["outputs/table.csv"]

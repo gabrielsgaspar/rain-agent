@@ -20,6 +20,31 @@ class LedgerError(RuntimeError):
     """The ledger could not be found or written. The action that needed it must stop."""
 
 
+def _create_exclusive(target: Path, text: str) -> None:
+    """Create ``target`` only if it does not exist. A half-written new file is removed."""
+    with open(target, "x", encoding="utf-8", newline="\n") as handle:
+        try:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        except BaseException:
+            handle.close()
+            os.unlink(target)
+            raise
+
+
+def project_path(path: str | Path, root: Path) -> str:
+    """How a path is stored in a ledger entry: relative to the project root, with "/".
+
+    A path outside the project (a script elsewhere on disk) is stored absolute, with "/".
+    """
+    full = Path(path).resolve()
+    try:
+        return full.relative_to(Path(root).resolve()).as_posix()
+    except ValueError:
+        return full.as_posix()
+
+
 def find_root(start: Path | None = None) -> Path:
     """The nearest folder at or above ``start`` that holds ``rain.toml``."""
     here = (start or Path.cwd()).resolve()
@@ -55,11 +80,19 @@ class Ledger:
         text = json.dumps(entry, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
         fd, tmp_name = tempfile.mkstemp(prefix=".tmp-", dir=target.parent)
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            # newline="\n": entries are LF on every system, so Git and `rain verify` agree.
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(text)
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.link(tmp_name, target)  # fails if the target exists: append-only
+            try:
+                os.link(tmp_name, target)  # fails if the target exists: append-only
+            except FileExistsError:
+                raise
+            except (OSError, NotImplementedError):
+                # No hard links here (exFAT, some network drives). Exclusive creation also
+                # fails if the target exists. Never os.replace: on Windows it overwrites.
+                _create_exclusive(target, text)
         except FileExistsError as error:
             raise LedgerError(f"refusing to overwrite existing entry {target}") from error
         except OSError as error:

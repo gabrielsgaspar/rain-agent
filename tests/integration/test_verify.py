@@ -1,4 +1,5 @@
 import json
+import subprocess
 
 from rain.ledger import Ledger
 from rain.ledger.verify import verify
@@ -53,3 +54,18 @@ def test_deleted_entry_is_caught(project, commit):
     assert any("(D)" in p for p in verify(ledger))
     commit(project, "delete")
     assert any("Git history" in p for p in verify(ledger))
+
+
+def test_checkout_with_autocrlf_does_not_look_like_a_modified_entry(project, commit):
+    """A Windows checkout (core.autocrlf=true) must keep entries LF and verify clean."""
+    _git = lambda *a: subprocess.run(["git", *a], cwd=project, check=True, capture_output=True)  # noqa: E731
+    _git("config", "core.autocrlf", "true")
+    ledger = Ledger(project)
+    entry = ledger.add("decision", {"what": "x", "by": "y"})
+    commit(project)
+    path = ledger.path_for(entry)
+    path.unlink()
+    _git("checkout", "--", ".")  # what a fresh checkout does
+    assert path.is_file() and b"\r" not in path.read_bytes()
+    assert verify(Ledger(project)) == []
+    assert "ledger/entries/** text eol=lf" in (project / ".gitattributes").read_text("utf-8")

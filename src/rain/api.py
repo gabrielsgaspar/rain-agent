@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from rain.ledger.envelope import file_sha256, now_utc
-from rain.ledger.store import Ledger
+from rain.ledger.store import Ledger, project_path
 
 
 def _ledger(root: str | Path | None) -> Ledger:
@@ -89,9 +89,10 @@ def log_run(
     {in, out, dropped: {reason: count}}. ``kill_rules`` are evaluated rules as returned by
     :func:`rain.rules.evaluate_all`.
     """
+    project = _ledger(root).root
     body: dict[str, Any] = {"status": status, "kernel_mediated": False, "ended_at": now_utc()}
     if script is not None:
-        body["script"] = {"path": str(script), "sha256": file_sha256(script)}
+        body["script"] = {"path": project_path(script, project), "sha256": file_sha256(script)}
     optional = {
         "estimates": estimates,
         "diagnostics": diagnostics,
@@ -103,5 +104,7 @@ def log_run(
     }
     body.update({key: value for key, value in optional.items() if value is not None})
     if outputs:
-        body["outputs"] = [{"path": str(p), "sha256": file_sha256(p)} for p in outputs]
+        body["outputs"] = [
+            {"path": project_path(p, project), "sha256": file_sha256(p)} for p in outputs
+        ]
     return log("run", body, links=links, parent_id=parent_id, root=root)
