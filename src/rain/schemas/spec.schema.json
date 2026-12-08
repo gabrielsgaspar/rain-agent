@@ -82,7 +82,7 @@
         "boolean",
         "null"
       ],
-      "description": "Set by the kernel from read entries (M3). null means not yet checked."
+      "description": "Set by the kernel from read entries. null only in entries written before M3."
     },
     "kill_rules": {
       "type": "array",
@@ -124,9 +124,26 @@
           },
           "reads_outcome": {
             "type": "boolean"
+          },
+          "post_hoc": {
+            "type": "boolean",
+            "description": "Set by the kernel: an outcome read of the same column came before set_at."
+          },
+          "set_at_claimed": {
+            "type": "string",
+            "description": "A set_at the writer gave that differs from when the kernel first recorded the rule."
           }
         }
       }
+    },
+    "row_scope": {
+      "enum": [
+        "exploration",
+        "confirmation",
+        "all",
+        "registered"
+      ],
+      "description": "The rows the spec runs on. Absent in specs before M3, which ran on all rows."
     }
   }
 }

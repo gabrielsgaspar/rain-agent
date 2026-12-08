@@ -71,7 +71,8 @@
         "power",
         "balance",
         "estimate",
-        "export"
+        "export",
+        "split"
       ]
     },
     "kernel_mediated": {

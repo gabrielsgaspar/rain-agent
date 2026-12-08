@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from rain.ledger.envelope import make_entry
+from rain.ledger.envelope import make_entry, now_utc
 from rain.ledger.schema import validate_entry
 
 CONFIG_NAME = "rain.toml"
@@ -103,8 +103,25 @@ class Ledger:
         return target
 
     def add(self, entry_type: str, body: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-        """Build an entry and write it. Returns the entry."""
-        entry = make_entry(entry_type, body, root=self.root, **kwargs)
+        """Build an entry and write it. Returns the entry.
+
+        Specs and ideas get their post-hoc labels here, from the reads already in the ledger,
+        so every route that writes one (``rain log``, ``rain.log``, ``rain estimate``) is
+        labelled the same way (ADR 0002, section 5).
+        """
+        created_at = now_utc()
+        if entry_type in ("spec", "idea"):
+            from rain.credibility import label_post_hoc
+
+            body = label_post_hoc(
+                list(self.entries()),
+                entry_type,
+                body,
+                kwargs.get("links"),
+                kwargs.get("supersedes"),
+                created_at,
+            )
+        entry = make_entry(entry_type, body, root=self.root, created_at=created_at, **kwargs)
         self.write(entry)
         return entry
 

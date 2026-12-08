@@ -80,6 +80,14 @@
           },
           "reads_outcome": {
             "type": "boolean"
+          },
+          "post_hoc": {
+            "type": "boolean",
+            "description": "Set by the kernel: an outcome read of the same column came before set_at."
+          },
+          "set_at_claimed": {
+            "type": "string",
+            "description": "A set_at the writer gave that differs from when the kernel first recorded the rule."
           }
         }
       }
@@ -96,6 +104,17 @@
       "items": {
         "type": "string"
       }
+    },
+    "outcome": {
+      "type": "string",
+      "description": "The outcome column the idea is about. Without it, any outcome read counts for the post-hoc label."
+    },
+    "post_hoc": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Set by the kernel from read entries. Absent in entries written before M3."
     }
   }
 }
