@@ -161,9 +161,82 @@
     "kind": {
       "enum": [
         "estimate",
-        "data"
+        "data",
+        "power"
       ],
-      "description": "estimate (the default when absent) or data: a run that acquires or builds data"
+      "description": "estimate (the default when absent), data (a run that acquires or builds data) or power (a power check, rain power)"
+    },
+    "power": {
+      "type": "object",
+      "description": "A power check (kind power). Computed without reading any treatment-outcome contrast, so it is process, not outcome.",
+      "required": [
+        "method",
+        "se",
+        "mde",
+        "sesoi",
+        "margin",
+        "passed"
+      ],
+      "properties": {
+        "method": {
+          "enum": [
+            "diff_means",
+            "cluster_diff_means",
+            "rd_local_linear",
+            "published_se",
+            "simulation"
+          ]
+        },
+        "se": {
+          "type": "number"
+        },
+        "mde": {
+          "type": "number",
+          "description": "The MDE the gate compares: the confirmation part's in split mode once a split exists"
+        },
+        "sesoi": {
+          "type": "object"
+        },
+        "margin": {
+          "type": "number"
+        },
+        "bar": {
+          "type": "number"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "basis": {
+          "enum": [
+            "all",
+            "exploration",
+            "confirmation",
+            "registered",
+            "stated"
+          ]
+        }
+      }
+    },
+    "campaign": {
+      "description": "Set by rain campaign run and fork: which campaign step (or fork of a step) this run is.",
+      "type": "object",
+      "required": [
+        "slug",
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "step": {
+          "type": "string"
+        },
+        "fork": {
+          "type": "object",
+          "description": "The spec fields this fork changed, with their new values."
+        }
+      }
     }
   }
 }

@@ -52,7 +52,7 @@ def test_cli_data_split_view_and_count(project_in, monkeypatch, capsys):
     assert "before its split" in capsys.readouterr().err
     split = ["split", "--dataset", "p", "--unit", "unit", "--strata", "state", "--seed", "5"]
     assert main([*split, "--share", "auto"]) == 1
-    assert "needs the power gate (M4)" in capsys.readouterr().err
+    assert "needs --idea" in capsys.readouterr().err
     assert main([*split, "--share", "0.5"]) == 0
     assert "sealed for confirmation" in capsys.readouterr().out
     assert main([*split, "--share", "0.5"]) == 1
