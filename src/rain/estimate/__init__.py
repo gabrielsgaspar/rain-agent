@@ -3,20 +3,19 @@
 The kernel, not the backend, writes the record, so it holds for any analysis language:
 
 1. read and check the specification (a TOML file);
-2. write a ``spec`` entry before anything runs, with the kill rules and when they were set;
-3. write a ``read`` entry for the data the backend will see;
-4. call the backend (R in v0) and check its ``results.json`` against the schema;
-5. apply the kill rules by code;
-6. write a ``run`` entry, and save the results file under ``outputs/rain/runs/``.
+2. check the credibility mode allows the view, before anything is written;
+3. write a ``spec`` entry before anything runs (the ledger adds the post-hoc labels);
+4. get a data view (``rain.data``), which writes the ``read`` entry: the backend only ever
+   sees the view, never the registered file;
+5. call the backend (R in v0) and check its ``results.json`` against the schema;
+6. apply the kill rules by code;
+7. write a ``run`` entry, and save the results file under ``outputs/rain/runs/``.
 
-Not yet in this alpha: data views that enforce the split before the backend sees the data,
-and the automatic post-hoc label (milestone M3). Until then the ``read`` entry says
-``row_scope: "all"`` and the spec says ``post_hoc: null`` (not checked).
+The spec's ``[data]`` table names a registered dataset id and nothing else.
 """
 
 from __future__ import annotations
 
-import csv
 import json
 import tomllib
 from dataclasses import dataclass
@@ -25,6 +24,8 @@ from typing import Any
 
 from rain.backends import BackendError, run_r
 from rain.config import load as load_config
+from rain.credibility import spec_number
+from rain.data import DataError, open_view, plan_view
 from rain.ledger.envelope import file_sha256, now_utc
 from rain.ledger.schema import SchemaError, validate
 from rain.ledger.store import Ledger, project_path
@@ -40,13 +41,14 @@ class SpecError(ValueError):
 @dataclass
 class EstimateResult:
     spec_id: str
-    read_id: str
+    read_id: str | None
     run_id: str
     status: str
     results: dict[str, Any] | None
     kill_rules: list[dict[str, Any]]
     results_path: Path | None
     error: str | None = None
+    number: tuple[int, int] = (1, 1)  # specification N of M run on these rows
 
 
 def load_spec(path: Path) -> dict[str, Any]:
@@ -65,22 +67,21 @@ def load_spec(path: Path) -> dict[str, Any]:
         raise SpecError(f"unknown estimator {spec['estimator']!r}; available: {sorted(ESTIMATORS)}")
     if not spec.get("treatment") and not spec.get("controls"):
         raise SpecError("[spec] needs a `treatment` or at least one control")
-    for key in ("path", "dataset"):
-        if not data.get(key):
-            raise SpecError(f"[data] needs `{key}`")
+    if "path" in data:
+        raise SpecError(
+            "[data] path is not used: the backend sees data only through a view. Register the "
+            "file with `rain data add <id> --path <csv> ...` and name it in [data] dataset."
+        )
+    extra = sorted(set(data) - {"dataset"})
+    if extra:
+        raise SpecError(f"[data] takes only `dataset`, not {extra}")
+    if not data.get("dataset"):
+        raise SpecError("[data] needs `dataset`, a registered dataset id")
     spec.setdefault("controls", [])
     spec.setdefault("fixed_effects", [])
     spec.setdefault("cluster", None)
     spec.setdefault("label", "exploratory")
     return {"spec": spec, "data": data, "kill_rules": raw.get("kill_rules", [])}
-
-
-def _csv_shape(path: Path) -> tuple[list[str], int]:
-    with open(path, encoding="utf-8", newline="") as handle:
-        reader = csv.reader(handle)
-        header = next(reader, [])
-        rows = sum(1 for _ in reader)
-    return header, rows
 
 
 def run_spec(spec_path: Path, root: Path | None = None) -> EstimateResult:
@@ -93,30 +94,31 @@ def run_spec(spec_path: Path, root: Path | None = None) -> EstimateResult:
     if backend != "r":
         raise BackendError(f"backend {backend!r} is not available in this alpha; use r")
 
-    data_path = (ledger.root / data["path"]).resolve()
-    if not data_path.is_file():
-        raise SpecError(f"data file not found: {data_path}")
-    header, n_rows = _csv_shape(data_path)
-    needed = [
-        spec["outcome"],
-        *([spec["treatment"]] if spec.get("treatment") else []),
-        *spec["controls"],
-        *spec["fixed_effects"],
-        *([spec["cluster"]] if spec.get("cluster") else []),
-    ]
-    missing = [c for c in needed if c not in header]
-    if missing:
-        raise SpecError(f"columns not in {data['path']}: {missing}")
-    data_sha = file_sha256(data_path)
-
-    stamped_rules = []
-    for rule in rules:
-        rule = dict(rule)
-        rule.setdefault("set_at", now_utc())
-        rule.setdefault("reads_outcome", True)
-        stamped_rules.append(rule)
-
+    mode = config["project"]["credibility_mode"]
+    if mode == "split" and spec["label"] == "confirmatory":
+        raise SpecError(
+            "label 'confirmatory' needs the sealed confirmation rows. Confirmation runs come "
+            "later, behind a human gate; in split mode rain estimate runs on exploration rows."
+        )
+    needed = list(
+        dict.fromkeys(
+            [
+                spec["outcome"],
+                *([spec["treatment"]] if spec.get("treatment") else []),
+                *spec["controls"],
+                *spec["fixed_effects"],
+                *([spec["cluster"]] if spec.get("cluster") else []),
+            ]
+        )
+    )
     links = {"idea": spec["idea"]} if spec.get("idea") else None
+    try:  # refuse before anything is written
+        plan = plan_view(list(ledger.entries()), mode, data["dataset"], needed, "estimate", links)
+    except DataError as error:
+        raise SpecError(str(error)) from error
+    source = plan["source"]["body"]
+
+    stamped_rules = [{"reads_outcome": True, **rule} for rule in rules]
     spec_entry = ledger.add(
         "spec",
         {
@@ -129,48 +131,37 @@ def run_spec(spec_path: Path, root: Path | None = None) -> EstimateResult:
             "cluster": spec["cluster"],
             "sample_filters": [],
             "datasets": [
-                {
-                    "id": data["dataset"],
-                    "path": project_path(data_path, ledger.root),
-                    "sha256": data_sha,
-                }
+                {"id": data["dataset"], "path": source["path"], "sha256": source["sha256"]}
             ],
+            "row_scope": plan["row_scope"],
             "label": spec["label"],
-            "post_hoc": None,
             "kill_rules": stamped_rules,
         },
         links=links,
     )
-    read_entry = ledger.add(
-        "read",
-        {
-            "dataset": data["dataset"],
-            "dataset_sha256": data_sha,
-            "columns": {
-                "outcome": [spec["outcome"]],
-                "treatment": [spec["treatment"]] if spec.get("treatment") else [],
-                "covariate": list(spec["controls"]),
-                "id": sorted(
-                    {*spec["fixed_effects"], *([spec["cluster"]] if spec["cluster"] else [])}
-                ),
-            },
-            "row_scope": "all",
-            "row_count": n_rows,
-            "purpose": "estimate",
-            "kernel_mediated": True,
-        },
-        links={"spec": spec_entry["id"]},
-    )
+    stamped_rules = spec_entry["body"]["kill_rules"]
 
     started = now_utc()
     results: dict[str, Any] | None = None
     error: str | None = None
+    read_entry: dict[str, Any] | None = None
+    view_path: Path | None = None
     try:
-        results = run_r(spec["estimator"], spec, data_path)
+        view_path, read_entry = open_view(
+            data["dataset"],
+            needed,
+            "estimate",
+            links={**(links or {}), "spec": spec_entry["id"]},
+            root=ledger.root,
+        )
+        results = run_r(spec["estimator"], spec, view_path)
         validate("results", results)
-    except (BackendError, SchemaError) as failure:
+    except (BackendError, SchemaError, DataError) as failure:
         error = str(failure)
         results = None
+    finally:
+        if view_path is not None:
+            view_path.unlink(missing_ok=True)
 
     evaluated = evaluate_all(stamped_rules, results or {})
     status = "failed" if results is None else verdict(evaluated)
@@ -216,16 +207,17 @@ def run_spec(spec_path: Path, root: Path | None = None) -> EstimateResult:
     run_entry = ledger.add(
         "run",
         body,
-        links={"spec": spec_entry["id"], "read": read_entry["id"]},
+        links={"spec": spec_entry["id"]} | ({"read": read_entry["id"]} if read_entry else {}),
         parent_id=spec_entry["id"],
     )
     return EstimateResult(
         spec_entry["id"],
-        read_entry["id"],
+        read_entry["id"] if read_entry else None,
         run_entry["id"],
         status,
         results,
         evaluated,
         results_path,
         error,
+        spec_number(list(ledger.entries()), spec_entry),
     )

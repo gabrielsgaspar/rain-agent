@@ -27,6 +27,26 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
+def panel():
+    """Write the quickstart panel into a project and register it, as `rain example` does."""
+    from rain.data import add_dataset
+    from rain.synthetic import EXAMPLE_DATASET, fe_panel
+
+    def _panel(root: Path, seed: int = 1) -> Path:
+        path = fe_panel(root / EXAMPLE_DATASET["path"], seed=seed)
+        add_dataset(
+            EXAMPLE_DATASET["id"],
+            path,
+            use_restriction="public",
+            roles=EXAMPLE_DATASET["roles"],
+            root=root,
+        )
+        return path
+
+    return _panel
+
+
+@pytest.fixture
 def commit():
     def _commit(root: Path, message: str = "commit") -> None:
         _git(root, "add", "-A")
