@@ -38,7 +38,10 @@ Check before you commit:
 - Rain's split mode is recorded, not enforced (M3). terrain's own `restrict()` still does
   the enforcement.
 - Terrain's history (ideas, status lines, decisions, explore runs, kill-rule verdicts, the
-  failure log) is imported by terrain's `scripts/rain_import.py` (research-terrain PR #1017).
-  Its first import predates the envelope's `origin` field, so it keeps the source path and
-  date in each body as `source_path` and `source_date`.
+  failure log) is imported by terrain's `scripts/rain_import.py`. The first import
+  (research-terrain PR #1017, merged) predates the envelope's `origin` field and kept the
+  source path and date in each body as `source_path` and `source_date`. The second import
+  (research-terrain PR #1027) supersedes each of those entries with one that puts the source
+  in `origin` and pins each run's script by the commit it ran at. Until #1027 is merged,
+  terrain's main holds only the first import.
 - terrain's lead designs are RD; Rain's alpha estimator is fixed effects only.
