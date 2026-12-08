@@ -136,6 +136,11 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
+    "entry_sha256": {
+      "description": "SHA-256 of the canonical JSON of the whole entry without body_sha256 and entry_sha256. Optional: entries written before it existed do not have it.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "origin": {
       "description": "Where an entry imported from an existing record came from. created_at is the import time; origin.date is the record's own date, as written there.",
       "type": "object",

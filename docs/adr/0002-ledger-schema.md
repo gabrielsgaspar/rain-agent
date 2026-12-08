@@ -131,6 +131,10 @@ v0 means the type ships in the MVP.
 10. `data_source.path` and `data_source.predetermined`; `column_roles` maps each role to its columns.
 11. A split is a `decision` of kind `split` (ADR 0003).
 
+**2026-12-08, from the hardening pass (`hardening-1`).** Additive; the schema stays `rain.ledger/1` and no migration is needed.
+
+12. Envelope: optional `entry_sha256`, the SHA-256 of the canonical JSON of the whole entry without `body_sha256` and `entry_sha256`. `body_sha256` covers only the body, so `actor`, `created_at`, `links`, `parent_id`, `supersedes`, `visibility` and `origin` were protected only by Git history. New entries carry `entry_sha256`; `rain verify` checks it when present. Entries written earlier have none and stay valid (their envelope is still protected by Git history only). Like `body_sha256`, it is detection, not proof: someone who edits an entry and recomputes both hashes is caught only by the Git-history check in section 2.
+
 Not changed: `decision.by` stays required. Registering, unblinding and marking a spec as main need a named human (floor rule 2), and a decision with no decider cannot show that. An importer that cannot name one writes `unrecorded` and says so in its report.
 
 ## Open points for Gabriel
