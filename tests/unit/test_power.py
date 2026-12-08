@@ -410,6 +410,29 @@ def test_an_agent_cannot_override_the_power_gate(project, monkeypatch, capsys):
     assert "power gate" in capsys.readouterr().err
 
 
+def test_a_power_run_cannot_be_written_by_hand(project):
+    register(project)
+    idea = add_idea(project, sesoi=0.1)
+    forged = {
+        "kind": "power",
+        "status": "ok",
+        "kernel_mediated": True,
+        "power": {
+            "method": "published_se",
+            "se": 0.01,
+            "mde": 0.03,
+            "sesoi": {},
+            "margin": 0.8,
+            "passed": True,
+        },
+    }
+    with pytest.raises(ValueError, match="only by rain power"):
+        rain.log("run", forged, links={"idea": idea}, root=project)
+    with pytest.raises(ValueError, match="only by rain power"):
+        rain.log_run(kind="power", links={"idea": idea}, root=project)
+    assert _status(project, idea) == 1
+
+
 def test_an_override_written_outside_the_kernel_by_an_agent_does_not_count(project):
     """A forged file is caught by `rain verify`; the gate still ignores non-human overrides."""
     from rain.ledger.envelope import make_entry
