@@ -4,7 +4,7 @@ A rule names a dotted field of a results object, an operator and a value. A rule
 cannot be read (the field is missing or not comparable) is reported with ``met: None``;
 the caller must treat that as a stop, never as a pass.
 
-Planned (M9): the gate-integrity diff that flags any change loosening a rule.
+Planned (M10): the gate-integrity diff that flags any change loosening a rule.
 """
 
 from __future__ import annotations

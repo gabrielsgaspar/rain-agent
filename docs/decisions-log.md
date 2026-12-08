@@ -36,3 +36,8 @@ Decisions Gabriel made at each gate of the kickoff. Newest last. The working nam
 ## M3 review (2026-12-08)
 
 - **M1: split assignment.** ADR 0003 accepted as written ("Accept ADR 0003"): no assignment file; the ledger keeps the split's inputs and the assignment's SHA-256, and every view re-derives and checks it. Its four open questions stay open.
+
+## Gate 5 (2026-12-08, delegated to Claude)
+
+- **Order after M3:** power gate (M4), then a regression discontinuity estimator (moved ahead of DiD, because research-terrain's main designs are RD), then campaigns and ideas mode, then the confirmation run, then unattended runs with a chat channel, then literature, learner and cloud storage. Gabriel delegated these choices on 2026-12-08.
+- **Chat:** no Rain-built agent loop or Telegram gateway; reuse Hermes or a thin bot that only queues requests, once unattended runs exist. Anything sent over chat must respect the data registry.

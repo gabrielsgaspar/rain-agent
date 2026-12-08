@@ -18,11 +18,13 @@ Rain is project-agnostic. You install it once and use it in any research reposit
 | Python API for your own scripts: `rain.log_read`, `rain.log_run`, `rain.log` | Works |
 | Dataset registry from ledger entries: `rain data add` (file hash, column roles, predetermined columns), `rain data list` | Works |
 | Data views: `rain.view(...)` and `rain view` serve only the requested columns and allowed rows, and write the `read` entry first | Works; streams files of 1 million rows |
-| Credibility modes enforced on the data: `rain split` (stratified, sealed by hash, ADR 0003), `register_first`, `look_logging` | Works; `--share auto` waits for the power gate (M4) |
+| Credibility modes enforced on the data: `rain split` (stratified, sealed by hash, ADR 0003), `register_first`, `look_logging` | Works; `--share auto` takes the share from the idea's power check |
 | Automatic post-hoc labels on specs, ideas and kill rules; `rain count` and "specification N of M" | Works |
 | `rain estimate`: fixed-effects regression in R (`fixest`) through a data view, with spec, read and run entries and kill rules applied by code | Works, with a golden test |
-| Claude Code plugin: setup interview, ledger and fixed-effects skills; a referee agent; a hook that blocks edits to ledger files | Works (backstop only, see ADR 0001) |
-| Power gate, DiD and event-study estimators, `trace`, novelty check, unattended runs, learner | Not yet (M4 to M9) |
+| Claude Code plugin: setup interview, ledger, fixed-effects and power-check skills; a referee agent; a hook that blocks edits to ledger files | Works (backstop only, see ADR 0001) |
+| Ideas: `rain idea add`, `list`, `show`, `status`. An idea moves to `exploring` only after a passed power check or a human override | Works |
+| Power gate: `rain power <spec.toml>`, the MDE from non-outcome inputs by closed form (difference in means, clustered, local-linear RD, a published SE) or by simulating the real estimator on the real design; SESOI with a source; MDE at most 0.8 x SESOI | Works, with golden tests (80% power over 1,000 draws on 3 designs) |
+| RD, DiD and event-study estimators, `trace`, novelty check, unattended runs, learner | Not yet (M5 to M13, `docs/plan/mvp.md`) |
 
 ## Install (about 2 minutes)
 
@@ -137,13 +139,38 @@ Chosen at `rain init` (decision B2):
 
 How the kernel enforces each mode on the data:
 
-- `split`: `rain split --dataset panel --unit unit --strata state --share 0.5 --seed 7` assigns units once, stratified. It is refused after any outcome read and refused a second time. Before the split, no outcome column is served; after it, every view holds exploration rows only. No unit ids are stored: the ledger keeps the seed and the assignment's hash, and every view re-derives and checks it (ADR 0003). `--share auto` needs the power gate (M4).
+- `split`: `rain split --dataset panel --unit unit --strata state --share 0.5 --seed 7` assigns units once, stratified. It is refused after any outcome read and refused a second time. Before the split, no outcome column is served; after it, every view holds exploration rows only. No unit ids are stored: the ledger keeps the seed and the assignment's hash, and every view re-derives and checks it (ADR 0003). `--share auto --idea <id>` takes the largest exploration share that keeps the confirmation part's MDE at or below 0.8 x SESOI, from the idea's power check on all rows; if no share works, it refuses and says register_first is the alternative.
 - `register_first`: an outcome column is served only for an idea with a `decision` of kind `registration` written by a human.
 - `look_logging`: every outcome column served is a `read` entry, so every look is counted.
 
 In every mode, a spec, an idea or a kill rule written after a read of the same outcome on overlapping rows is labelled `post_hoc: true` by the kernel.
 
 What this does not cover: a script that opens the data file directly. The views control only what goes through the kernel.
+
+## Ideas and the power gate
+
+No idea starts exploring until a power check shows the design could detect the smallest effect worth knowing (SESOI). The check never reads a contrast between treatment and outcome.
+
+```bash
+rain idea add --question "Does d move y?" --design fe --sesoi 0.5 --sesoi-source "Smith (2020), table 2" --kill-rules rules.toml --dataset synthetic_panel --outcome y
+rain power power.toml          # prints MDE, SESOI, margin, PASS or FAIL, and the inputs used
+rain idea status <id> exploring --reason "power check passed"
+```
+
+`rules.toml` holds `[[kill_rules]]` tables, as in a spec file. `power.toml` is the spec file `rain estimate` takes, with `idea = "<id>"` in `[spec]` and a `[power]` table:
+
+```toml
+[power]
+method = "simulation"   # or diff_means, cluster_diff_means, rd_local_linear, published_se
+sd = 1.2                # optional: the outcome's SD, stated with its source
+sd_source = "pre-period SD, 2015-2018"
+draws = 50              # simulation only: runs of the real estimator on noise outcomes
+```
+
+- **What a power check may use:** counts and non-outcome columns (treatment, running variable, clusters, covariates), a variance or base rate stated with a source, a published SE (`se`, `se_source`), and, except in register_first mode, the outcome's marginal mean, variance and share of zeros on the rows the model fits. Leave out `sd` and the kernel reads those three numbers itself, recorded as a `read` with `marginal_only: true`. That read is still a look, but it does not make later kill rules post hoc.
+- **The gate:** MDE = (z for alpha/2 + z for power) x SE, with alpha 0.05, power 0.80 and margin 0.8 from `rain.toml` `[power]`. It passes when MDE <= 0.8 x SESOI. Each check is a `run` entry of kind `power`.
+- **Overrides:** only a human can let an idea explore without a passed check: `rain log decision --body d.json --link idea=<id>`, where `d.json` is `{"kind": "power_override", "what": "<why>", "by": "<your name>"}`. The kernel refuses one written by an agent.
+- **Split mode:** run the check before the split, then `rain split --share auto --idea <id> ...`, then run it again: only a check made after the split counts for `exploring`, because it judges the sealed confirmation part.
 
 ## The floor
 

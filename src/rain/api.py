@@ -32,8 +32,20 @@ def log(
     """Write any entry type. Returns the new entry's id.
 
     ``origin`` marks an entry imported from an existing record: {path, date, date_kind,
-    sha256}, with ``date`` as the record states it.
+    sha256}, with ``date`` as the record states it. A ``read`` cannot claim
+    ``marginal_only``: only the kernel's marginal-moments function writes that, and post-hoc
+    labels trust it. Nor can a ``run`` be of kind ``power``: the power gate trusts those.
     """
+    if entry_type == "read" and "marginal_only" in body:
+        raise ValueError(
+            "a read written by hand or by a script cannot set marginal_only; only the kernel's "
+            "power check does (rain power). Leave the field out: the read then counts as a look."
+        )
+    if entry_type == "run" and body.get("kind") == "power":
+        raise ValueError(
+            "a power check is recorded only by rain power, which computes it; a run of kind "
+            "power cannot be written by hand or by a script, because it can open the power gate."
+        )
     entry = _ledger(root).add(
         entry_type, body, links=links, parent_id=parent_id, supersedes=supersedes, origin=origin
     )

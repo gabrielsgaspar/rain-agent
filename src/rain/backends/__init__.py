@@ -71,23 +71,40 @@ def r_available(packages: tuple[str, ...] = ("jsonlite", "fixest")) -> bool:
     return result.returncode == 0
 
 
-def run_r(estimator: str, spec: dict[str, Any], data_path: Path, timeout_s: int = 3600) -> dict:
-    """Run an R estimator and return its parsed results."""
+def run_r(
+    estimator: str,
+    spec: dict[str, Any],
+    data_path: Path,
+    timeout_s: int = 3600,
+    *,
+    draws: bool = False,
+) -> dict:
+    """Run an R estimator and return its parsed results.
+
+    With ``draws``, run it once per ``.rain_draw_<k>`` column of the data through
+    ``draws.R`` (power simulations) and return ``{"se": [...], "estimate": [...], ...}``.
+    """
     if estimator not in R_SCRIPTS:
         raise BackendError(
             f"the R backend has no estimator {estimator!r} yet; available: {sorted(R_SCRIPTS)}"
         )
-    script = resources.files("rain.backends").joinpath("r", R_SCRIPTS[estimator])
-    with tempfile.TemporaryDirectory(prefix="rain-") as tmp, resources.as_file(script) as path:
+    folder = resources.files("rain.backends").joinpath("r")
+    with (
+        tempfile.TemporaryDirectory(prefix="rain-") as tmp,
+        resources.as_file(folder) as scripts,
+    ):
         spec_path = Path(tmp) / "spec.json"
         out_path = Path(tmp) / "results.json"
         spec_path.write_text(json.dumps(spec), encoding="utf-8")
+        script = [str(scripts / R_SCRIPTS[estimator])]
+        if draws:
+            script.insert(0, str(scripts / "draws.R"))
         done = subprocess.run(
             [
                 rscript(),
                 "--no-save",
                 "--no-restore",
-                str(path),
+                *script,
                 str(spec_path),
                 str(data_path),
                 str(out_path),

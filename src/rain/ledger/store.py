@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from rain.ledger.envelope import make_entry, now_utc
+from rain.ledger.envelope import detect_actor, make_entry, now_utc
 from rain.ledger.schema import validate_entry
 
 CONFIG_NAME = "rain.toml"
@@ -110,6 +110,9 @@ class Ledger:
         labelled the same way (ADR 0002, section 5).
         """
         created_at = now_utc()
+        actor = kwargs.pop("actor", None) or detect_actor()
+        if entry_type in ("status_change", "decision"):
+            self._check_gates(entry_type, body, actor)
         if entry_type in ("spec", "idea"):
             from rain.credibility import label_post_hoc
 
@@ -121,9 +124,32 @@ class Ledger:
                 kwargs.get("supersedes"),
                 created_at,
             )
-        entry = make_entry(entry_type, body, root=self.root, created_at=created_at, **kwargs)
+        entry = make_entry(
+            entry_type, body, root=self.root, actor=actor, created_at=created_at, **kwargs
+        )
         self.write(entry)
         return entry
+
+    def _check_gates(self, entry_type: str, body: dict[str, Any], actor: dict[str, str]) -> None:
+        """Gates every route that writes an entry passes (``rain log``, the API, the CLI).
+
+        An idea moves to ``exploring`` only past the power gate; only a human may override
+        that gate (M4). Raises :class:`rain.power.PowerError`.
+        """
+        from rain.power import OVERRIDE, PowerError, gate_problem
+
+        if entry_type == "decision" and body.get("kind") == OVERRIDE and actor["kind"] != "human":
+            raise PowerError(
+                f"a power_override decision needs a human; this writer's kind is "
+                f"{actor['kind']}. Ask the researcher to write it."
+            )
+        if entry_type == "status_change" and body.get("to") == "exploring":
+            from rain.config import load as load_config
+
+            mode = load_config(self.root)["project"]["credibility_mode"]
+            problem = gate_problem(list(self.entries()), body.get("target", ""), mode)
+            if problem:
+                raise PowerError(f"power gate: {problem}")
 
     def files(self) -> list[Path]:
         if not self.entries_dir.exists():

@@ -35,7 +35,7 @@ from rain.ids import new_id
 from rain.ledger.envelope import detect_actor, file_sha256
 from rain.ledger.store import Ledger, project_path
 
-__all__ = ["DataError", "add_dataset", "draw_split", "registry", "view"]
+__all__ = ["DataError", "add_dataset", "draw_split", "marginal_moments", "registry", "view"]
 
 ROLES = ("outcome", "treatment", "covariate", "id", "other")
 RESTRICTIONS = ("public", "licensed", "restricted", "unclassified")
@@ -244,18 +244,27 @@ def draw_split(
     strata: list[str] | None = None,
     share: float | str,
     seed: int,
+    idea: str | None = None,
     root: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Split the units of ``dataset`` once, stratified. Returns the ``decision`` entry."""
+    """Split the units of ``dataset`` once, stratified. Returns the ``decision`` entry.
+
+    ``share="auto"`` takes the largest exploration share that keeps the confirmation part's
+    MDE at or below margin x SESOI, from ``idea``'s power check on all rows
+    (:func:`rain.power.auto_share`).
+    """
+    from rain.power import auto_share
+
     ledger = _ledger(root)
     mode = load_config(ledger.root)["project"]["credibility_mode"]
     if mode != "split":
         raise DataError(f"the project is in {mode} mode; a split is drawn only in split mode")
+    basis: dict[str, Any] = {}
     if share == "auto":
-        raise DataError(
-            "--share auto needs the power gate (M4), which is not built yet. "
-            "Give a share between 0 and 1."
-        )
+        if not idea:
+            raise DataError("--share auto needs --idea: the share comes from its power check")
+        share, power_run = auto_share(list(ledger.entries()), idea, dataset)
+        basis = {"share_from": {"rule": "auto", "idea": idea, "power_run": power_run}}
     share = float(share)
     if not 0 < share < 1:
         raise DataError(f"the exploration share must be between 0 and 1, not {share}")
@@ -320,9 +329,11 @@ def draw_split(
                 "algorithm": SPLIT_ALGORITHM,
                 "assignment_sha256": _assignment_sha256(parts),
                 "units": sizes,
+                **basis,
             },
         },
-        links={"read": read["id"], "data_source": source["id"]},
+        links={"read": read["id"], "data_source": source["id"]}
+        | ({"idea": idea, "run": basis["share_from"]["power_run"]} if basis else {}),
     )
 
 
@@ -369,6 +380,24 @@ def plan_view(
     }
 
 
+def _served_file(
+    ledger: Ledger, plan: dict[str, Any], dataset: str
+) -> tuple[Path, str, set[str] | None, str | None]:
+    """The registered file (checked against its hash), the exploration units in split mode,
+    and the unit column."""
+    source, split = plan["source"], plan["split"]
+    full = ledger.root / source["body"]["path"]
+    sha = file_sha256(full)
+    if sha != source["body"]["sha256"]:
+        raise DataError(
+            f"{full.name} changed since it was registered (entry {source['id']}); "
+            f"register it again with rain data add {dataset} ..."
+        )
+    keep = _exploration_units(full, split) if split else None
+    unit = split["body"]["details"]["unit"] if split else None
+    return full, sha, keep, unit
+
+
 def open_view(
     dataset: str,
     columns: list[str],
@@ -383,15 +412,7 @@ def open_view(
     columns = list(dict.fromkeys(columns))
     plan = plan_view(list(ledger.entries()), mode, dataset, columns, purpose, links)
     source, roles, split = plan["source"], plan["roles"], plan["split"]
-    full = ledger.root / source["body"]["path"]
-    sha = file_sha256(full)
-    if sha != source["body"]["sha256"]:
-        raise DataError(
-            f"{full.name} changed since it was registered (entry {source['id']}); "
-            f"register it again with rain data add {dataset} ..."
-        )
-    keep = _exploration_units(full, split) if split else None
-    unit = split["body"]["details"]["unit"] if split else None
+    full, sha, keep, unit = _served_file(ledger, plan, dataset)
 
     views = ledger.root / ".rain" / "views"
     views.mkdir(parents=True, exist_ok=True)
@@ -449,3 +470,84 @@ def view(
     The ``read`` entry is written before the path is returned. Delete the file when done.
     """
     return open_view(dataset, columns, purpose, links=links, root=root)[0]
+
+
+# --- Marginal outcome moments for power checks (M4) ----------------------------------------
+
+MISSING = ("", "NA")  # what R's read.csv reads as missing
+
+
+def marginal_moments(
+    dataset: str,
+    outcome: str,
+    *,
+    fit_columns: list[str] | None = None,
+    window: tuple[str, float, float] | None = None,
+    links: dict[str, Any] | None = None,
+    root: str | Path | None = None,
+) -> tuple[dict[str, float], dict[str, Any]]:
+    """The outcome's marginal moments on the rows the model will fit, and the ``read`` entry.
+
+    Returns ``{"n", "mean", "variance", "share_zero"}`` and nothing else: no value, and no
+    statistic by group. This is the only function through which a power check sees outcome
+    values. The rows are the ones the credibility mode allows (exploration rows in split
+    mode), where the outcome and every column in ``fit_columns`` are present, and, for an RD,
+    inside ``window`` = (running column, cutoff, bandwidth). Other columns only decide whether
+    a row counts, by being present; their values never split the statistic, so it never
+    conditions on treatment.
+
+    Writes a ``read`` with purpose ``power`` and ``marginal_only: true``. Post-hoc labels
+    ignore such a read; look counts keep it. Refused in register_first mode: state the
+    outcome's moments with a source instead.
+    """
+    ledger = _ledger(root)
+    mode = load_config(ledger.root)["project"]["credibility_mode"]
+    if mode == "register_first":
+        raise DataError(
+            "register_first mode: a power check reads no outcome values, not even their mean "
+            "or variance. State them with a source in the power spec: [power] sd and sd_source."
+        )
+    running = [window[0]] if window else []
+    columns = list(dict.fromkeys([outcome, *(fit_columns or []), *running]))
+    plan = plan_view(list(ledger.entries()), mode, dataset, columns, "power", links)
+    roles = plan["roles"]
+    if roles[outcome] != "outcome":
+        raise DataError(f"{outcome!r} has the role {roles[outcome]}, not outcome, in {dataset}")
+    full, sha, keep, unit = _served_file(ledger, plan, dataset)
+    n, mean, m2, zeros = 0, 0.0, 0.0, 0
+    for header, row, line in _rows(full):
+        if keep is not None and row[header.index(unit)] not in keep:
+            continue
+        if any(row[header.index(c)] in MISSING for c in columns):
+            continue
+        if window and abs(float(row[header.index(window[0])]) - window[1]) > window[2]:
+            continue
+        try:
+            y = float(row[header.index(outcome)])
+        except ValueError:
+            # No value in the message: it would leave the kernel.
+            raise DataError(f"{full.name} line {line}: {outcome} is not a number") from None
+        n += 1
+        delta = y - mean  # Welford: stable in one pass
+        mean += delta / n
+        m2 += delta * (y - mean)
+        zeros += y == 0
+    if n < 2:
+        raise DataError(f"{dataset}: fewer than 2 rows to fit, so no outcome moments")
+    stats = {"n": n, "mean": mean, "variance": m2 / (n - 1), "share_zero": zeros / n}
+    read = ledger.add(
+        "read",
+        {
+            "dataset": dataset,
+            "dataset_sha256": sha,
+            "columns": {r: [c for c in columns if roles[c] == r] for r in ROLES},
+            "row_scope": plan["row_scope"],
+            "row_count": n,
+            "purpose": "power",
+            "marginal_only": True,
+            "kernel_mediated": True,
+        },
+        links={**(links or {}), "data_source": plan["source"]["id"]}
+        | ({"split": plan["split"]["id"]} if plan["split"] else {}),
+    )
+    return stats, read
