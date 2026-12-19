@@ -22,6 +22,14 @@
     },
     "details": {
       "type": "object"
+    },
+    "next_time": {
+      "description": "Kind campaign-close: what the next campaign on this question must try or avoid. Free text that may describe results, so it is outcome.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "x-rain-visibility": "outcome"
     }
   }
 }

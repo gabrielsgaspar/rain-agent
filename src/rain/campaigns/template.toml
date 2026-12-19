@@ -1,0 +1,64 @@
+# Campaign $slug: drafted by `rain campaign draft` from the ledger. Edit it, then a person
+# approves it: rain campaign approve campaigns/$slug.toml
+# An approved file cannot be edited: a changed file has a new SHA-256 and needs a new approval.
+#
+# What the ledger already knows about this idea ($design design; SESOI $sesoi, source:
+# $sesoi_source):
+$known
+
+[campaign]
+idea = "$idea"
+title = "$title"
+
+[budget]
+max_steps = 4            # plan steps, forks and finished data tasks, all counted
+max_specs = 3            # estimate specifications (power checks are not specs)
+max_forks_per_step = 1
+max_hours = 2            # hours of running, summed over the campaign's runs
+
+# The fork envelope: a spec field and the values a fork may give it. Leave it empty and no
+# fork can run. A fork inherits its step's kill rules; it never changes them.
+[forks]
+# controls = [[], ["x1"]]
+
+# Steps run in this order. A step is a power check, an estimate, or a data task in words.
+# The run stops at the first kill rule met, the first rule that cannot be read, a failed
+# run, or the budget. Power rules read power.* (mde, se, bar, inputs...); estimate rules read
+# the backend's results (estimates.<term>.estimate, estimates.<term>.se, rows.out, n_obs...).
+
+[[steps]]
+id = "s1"
+kind = "power"
+[steps.spec]
+$spec
+[steps.data]
+dataset = "$dataset"
+[steps.power]
+$power
+[[steps.kill_rules]]
+id = "k1"
+field = "power.se"
+op = "<="
+value = 0
+says = "The power check returned no usable standard error."
+reads_outcome = false
+
+# [[steps]]
+# id = "s2"
+# kind = "data"
+# task = "Describe the data work in words; it is done outside Rain and marked done with rain campaign step-done."
+
+[[steps]]
+id = "s3"
+kind = "estimate"
+[steps.spec]
+$spec
+[steps.data]
+dataset = "$dataset"
+[[steps.kill_rules]]
+id = "k1"
+field = "rows.out"
+op = "<"
+value = 100
+says = "Fewer than 100 rows are usable."
+reads_outcome = false

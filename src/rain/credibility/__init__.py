@@ -34,11 +34,14 @@ def outcome_reads(
     outcomes: Iterable[str] | None = None,
     scope: str | None = None,
     before: str | None = None,
+    skip_marginal: bool = False,
 ) -> Iterator[dict[str, Any]]:
     """Read entries that served an outcome column: a look.
 
     ``None`` for ``dataset`` or ``outcomes`` means any; ``scope`` keeps reads on overlapping
     rows; ``before`` keeps reads created strictly earlier. Self-reported reads count too.
+    ``skip_marginal`` drops the kernel's marginal-moments reads for power checks (post-hoc
+    labels ignore them; look counts keep them).
     """
     wanted = set(outcomes) if outcomes is not None else None
     for entry in entries:
@@ -53,6 +56,8 @@ def outcome_reads(
         if scope is not None and not overlaps(scope, body.get("row_scope", "all")):
             continue
         if before is not None and entry["created_at"] >= before:
+            continue
+        if skip_marginal and body.get("marginal_only") and body.get("kernel_mediated"):
             continue
         yield entry
 
@@ -103,9 +108,11 @@ def _related(
     links: dict[str, Any] | None,
     supersedes: list[str] | None,
 ) -> Iterator[dict[str, Any]]:
-    """Earlier ideas and specs a kill rule may have been carried over from."""
+    """Earlier ideas, specs and approved campaigns a kill rule may have been carried over from."""
     ideas = linked(links, "idea")
     for e in entries:
+        if e["type"] == "campaign" and e["id"] in linked(links, "campaign"):
+            yield e
         if e["type"] not in ("idea", "spec"):
             continue
         same_idea = set(ideas) & {e["id"], *linked(e["links"], "idea")}
@@ -125,7 +132,10 @@ def _first_recorded(rule: dict[str, Any], related: list[dict[str, Any]]) -> str 
     """When the kernel first recorded this rule (same id, field, operator and value)."""
     key, times = _rule_key(rule), []
     for e in related:
-        for old in e["body"].get("kill_rules", []):
+        steps = e["body"].get("steps", [])  # a campaign holds its rules in its steps
+        for old in e["body"].get("kill_rules", []) + [
+            r for s in steps for r in s.get("kill_rules", [])
+        ]:
             if _rule_key(old) == key:
                 # A rule labelled by the kernel carries its first time; an older one, its entry's.
                 times.append(old["set_at"] if "post_hoc" in old else e["created_at"])
@@ -143,11 +153,13 @@ def label_post_hoc(
     """A copy of a spec or idea body with ``post_hoc`` set on it and on each kill rule.
 
     Post hoc means: an earlier read served the same outcome column of the same dataset on
-    overlapping rows. A spec runs on its ``row_scope``; an idea on any rows. An idea that
-    names no outcome (or no dataset) is checked against any outcome (or any dataset): when
-    the kernel cannot tell, it assumes the worst. A caller may set ``post_hoc: true`` (a
-    look outside the ledger), never ``false``. A kill rule's ``set_at`` is when the kernel
-    first recorded it; a different time the caller gave is kept as ``set_at_claimed``.
+    overlapping rows. The kernel's marginal-moments reads for power checks do not count: they
+    hold no contrast with treatment (``rain.data.marginal_moments``). A spec runs on its
+    ``row_scope``; an idea on any rows. An idea that names no outcome (or no dataset) is
+    checked against any outcome (or any dataset): when the kernel cannot tell, it assumes the
+    worst. A caller may set ``post_hoc: true`` (a look outside the ledger), never ``false``.
+    A kill rule's ``set_at`` is when the kernel first recorded it; a different time the
+    caller gave is kept as ``set_at_claimed``.
     """
     body = copy.deepcopy(body)
     if entry_type == "spec":
@@ -160,7 +172,10 @@ def label_post_hoc(
         scope = "all"
 
     def looked(before: str | None) -> bool:
-        return any(next(outcome_reads(entries, d, outcomes, scope, before), None) for d in datasets)
+        return any(
+            next(outcome_reads(entries, d, outcomes, scope, before, skip_marginal=True), None)
+            for d in datasets
+        )
 
     body["post_hoc"] = bool(body.get("post_hoc")) or looked(None)
     related = list(_related(entries, entry_type, body, links, supersedes))

@@ -238,7 +238,7 @@ def test_split_is_drawn_once(project_in):
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
-        ({"share": "auto"}, r"needs the power gate \(M4\)"),
+        ({"share": "auto"}, "needs --idea"),
         ({"share": 1.0}, "between 0 and 1"),
         ({"unit": "state"}, "role id"),
         ({"strata": ["x1"]}, "predetermined"),
@@ -335,6 +335,7 @@ def test_the_public_surface_of_rain_data_is_reviewed():
         "add_dataset",  # registers; serves no rows
         "draw_split",  # writes hashes and counts; serves no rows
         "effective_restriction",
+        "marginal_moments",  # four numbers, exploration rows only in split mode
         "open_view",  # exploration rows only in split mode
         "plan_view",  # checks only
         "registry",

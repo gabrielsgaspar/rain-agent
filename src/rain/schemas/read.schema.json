@@ -77,6 +77,10 @@
     },
     "kernel_mediated": {
       "type": "boolean"
+    },
+    "marginal_only": {
+      "type": "boolean",
+      "description": "Only the outcome's marginal moments (mean, variance, share of zeros) left the kernel, for a power check. Written only by rain.power.marginal_moments. Post-hoc labels ignore such reads; look counts do not."
     }
   }
 }

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rain.ledger/1/campaign",
+  "title": "Body of a 'campaign' entry: an approved campaign file (ADR 0002, changes after acceptance)",
+  "type": "object",
+  "required": ["slug", "file", "idea", "steps", "budget", "forks", "approved_by"],
+  "properties": {
+    "slug": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "title": {"type": "string"},
+    "file": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "idea": {"type": "string", "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"},
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "kind"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"enum": ["power", "estimate", "data"]},
+          "task": {"type": "string"},
+          "spec": {"type": "object"},
+          "data": {"type": "object"},
+          "power": {"type": "object"},
+          "kill_rules": {"type": "array", "items": {"type": "object"}}
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "required": ["max_steps", "max_specs", "max_forks_per_step", "max_hours"],
+      "properties": {
+        "max_steps": {"type": "integer", "minimum": 1},
+        "max_specs": {"type": "integer", "minimum": 0},
+        "max_forks_per_step": {"type": "integer", "minimum": 0},
+        "max_hours": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "forks": {
+      "type": "object",
+      "description": "The fork envelope: spec field -> the values a fork may give it.",
+      "additionalProperties": {"type": "array"}
+    },
+    "approved_by": {"type": "string"},
+    "words": {"type": "string"}
+  }
+}

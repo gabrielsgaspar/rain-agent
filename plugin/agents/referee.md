@@ -23,3 +23,19 @@ entry id or file path behind it:
 6. **Magnitude.** Is the effect size plausible against the outcome's scale?
 
 End with the one check that would most change your mind, and stop.
+
+## Reviewing a campaign close-out
+
+Before any idea is proposed from a campaign, review its report
+(`campaigns/<slug>-report.md`) against the ledger: `rain show` each run id it names.
+
+1. **Numbers.** Does every number in "What happened" match its entry? Report any that
+   does not.
+2. **Stops.** Is each stop's cause right (plumbing, agent, spec, design)? A kill rule met
+   is a design result, not a failure to fix by rerunning.
+3. **Forks and differences.** Were forks inside the envelope? Is every disagreement between
+   runs listed as unexplained, with nothing averaged away?
+4. **Next time.** Do the items follow from what ran, or do they chase a result (a window, a
+   control or a sample picked because an estimate looked better there)?
+
+End with the one item a proposer must not miss, and stop.
